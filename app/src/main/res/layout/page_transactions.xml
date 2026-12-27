@@ -1,0 +1,205 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="16dp"
+        android:paddingTop="10dp"
+        android:paddingEnd="16dp">
+
+        <TextView
+            style="@style/TextPageTitleLarge"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="账单" />
+
+        <TextView
+            android:id="@+id/txn_add"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="10dp"
+            android:background="@drawable/bg_button_primary"
+            android:clickable="true"
+            android:focusable="true"
+            android:paddingStart="12dp"
+            android:paddingTop="7dp"
+            android:paddingEnd="12dp"
+            android:paddingBottom="7dp"
+            android:text="＋ 记一笔"
+            android:textColor="@color/on_primary"
+            android:textSize="12sp" />
+
+        <TextView
+            android:id="@+id/txn_count"
+            style="@style/TextCaption"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="共 0 笔" />
+    </LinearLayout>
+
+    <!-- 搜索框 -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="46dp"
+        android:layout_marginStart="16dp"
+        android:layout_marginTop="12dp"
+        android:layout_marginEnd="16dp"
+        android:background="@drawable/bg_search"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="14dp"
+        android:paddingEnd="6dp">
+
+        <ImageView
+            android:layout_width="20dp"
+            android:layout_height="20dp"
+            android:contentDescription="搜索"
+            android:src="@drawable/ic_search"
+            android:tint="@color/text_tertiary" />
+
+        <EditText
+            android:id="@+id/txn_search"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_marginStart="8dp"
+            android:layout_weight="1"
+            android:background="@android:color/transparent"
+            android:hint="搜索商户、分类、支付方式或备注"
+            android:imeOptions="actionSearch"
+            android:importantForAutofill="no"
+            android:inputType="text"
+            android:maxLines="1"
+            android:padding="0dp"
+            android:singleLine="true"
+            android:textColor="@color/text_primary"
+            android:textColorHint="@color/text_tertiary"
+            android:textSize="14sp" />
+
+        <ImageView
+            android:id="@+id/txn_search_clear"
+            android:layout_width="34dp"
+            android:layout_height="34dp"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:clickable="true"
+            android:contentDescription="清空搜索"
+            android:focusable="true"
+            android:padding="7dp"
+            android:src="@drawable/ic_close"
+            android:tint="@color/text_tertiary"
+            android:visibility="gone" />
+    </LinearLayout>
+
+    <!-- 筛选：月份 / 类型 / 分类 -->
+    <HorizontalScrollView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:clipToPadding="false"
+        android:paddingStart="16dp"
+        android:paddingEnd="16dp"
+        android:scrollbars="none">
+
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/txn_month_filter"
+                style="@style/FilterChip"
+                android:text="全部月份" />
+
+            <TextView
+                android:id="@+id/filter_all"
+                style="@style/FilterChip"
+                android:layout_marginStart="8dp"
+                android:text="全部" />
+
+            <TextView
+                android:id="@+id/filter_expense"
+                style="@style/FilterChip"
+                android:layout_marginStart="8dp"
+                android:text="支出" />
+
+            <TextView
+                android:id="@+id/filter_income"
+                style="@style/FilterChip"
+                android:layout_marginStart="8dp"
+                android:text="收入" />
+
+            <TextView
+                android:id="@+id/txn_category_filter"
+                style="@style/FilterChip"
+                android:layout_marginStart="8dp"
+                android:text="全部分类" />
+        </LinearLayout>
+    </HorizontalScrollView>
+
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_marginTop="4dp"
+        android:layout_weight="1">
+
+        <ListView
+            android:id="@+id/list_transactions"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:clipToPadding="false"
+            android:divider="@null"
+            android:dividerHeight="0dp"
+            android:overScrollMode="never"
+            android:paddingTop="4dp"
+            android:paddingBottom="16dp"
+            android:scrollbars="none"
+            android:listSelector="@android:color/transparent" />
+
+        <LinearLayout
+            android:id="@+id/empty_transactions"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:gravity="center"
+            android:orientation="vertical"
+            android:paddingStart="24dp"
+            android:paddingEnd="24dp"
+            android:visibility="gone">
+
+            <ImageView
+                android:layout_width="52dp"
+                android:layout_height="52dp"
+                android:alpha="0.55"
+                android:contentDescription="暂无账单"
+                android:src="@drawable/ic_receipt"
+                android:tint="@color/text_tertiary" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:fontFamily="sans-serif-medium"
+                android:text="没有找到账单"
+                android:textColor="@color/text_secondary"
+                android:textSize="15sp" />
+
+            <TextView
+                android:id="@+id/empty_transactions_desc"
+                style="@style/TextCaption"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:gravity="center"
+                android:lineSpacingExtra="2dp"
+                android:text="试试调整筛选条件，或用微信 / 支付宝完成一笔支付"
+                android:textColor="@color/text_tertiary" />
+        </LinearLayout>
+    </FrameLayout>
+</LinearLayout>

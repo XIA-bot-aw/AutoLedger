@@ -1,0 +1,21 @@
+# Gradle 与 Android 构建产物
+.gradle/
+.kotlin/
+build/
+app/build/
+captures/
+.cxx/
+*.iml
+
+# IDE
+.idea/
+*.ipr
+*.iws
+
+# 本机环境配置（SDK 路径因机器而异）
+local.properties
+
+# 系统与编辑器杂项
+.DS_Store
+Thumbs.db
+*.log

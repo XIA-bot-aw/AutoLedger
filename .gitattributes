@@ -1,0 +1,14 @@
+* text=auto
+
+# 脚本换行符保持平台习惯
+gradlew text eol=lf
+*.bat text eol=crlf
+*.sh text eol=lf
+
+# 二进制文件不做换行转换
+*.apk binary
+*.jks binary
+*.jar binary
+*.png binary
+*.webp binary
+*.zip binary

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 由几何规格生成：离线自绘矢量图标（保险柜 + 金条），不依赖位图资源 -->
+<!-- 单色（Android 13+ 主题图标） -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <group android:scaleX="0.2" android:scaleY="0.2" android:translateX="15" android:translateY="15">
+        <path android:fillColor="#00000000" android:strokeColor="#FFFFFF" android:strokeWidth="20" android:strokeLineJoin="round" android:pathData="M82,207 a124,124 0 1,0 248,0 a124,124 0 1,0 -248,0 Z" />
+        <path android:fillColor="#FFFFFF" android:pathData="M164,166 H250 A10,10 0 0,1 260,176 V198 A10,10 0 0,1 250,208 H164 A10,10 0 0,1 154,198 V176 A10,10 0 0,1 164,166 Z" />
+        <path android:fillColor="#FFFFFF" android:pathData="M168,216 H246 A10,10 0 0,1 256,226 V254 A10,10 0 0,1 246,264 H168 A10,10 0 0,1 158,254 V226 A10,10 0 0,1 168,216 Z" />
+        <path android:fillColor="#FFFFFF" android:pathData="M160,136 a8,8 0 1,0 16,0 a8,8 0 1,0 -16,0 Z" />
+        <path android:fillColor="#FFFFFF" android:pathData="M187,124 a9,9 0 1,0 18,0 a9,9 0 1,0 -18,0 Z" />
+        <path android:fillColor="#FFFFFF" android:pathData="M219,134 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0 Z" />
+        <path android:fillColor="#FFFFFF" android:pathData="M74,144 H74 A14,14 0 0,1 88,158 V246 A14,14 0 0,1 74,260 H74 A14,14 0 0,1 60,246 V158 A14,14 0 0,1 74,144 Z" />
+        <path android:fillColor="#FFFFFF" android:pathData="M278,186 H310 A16,16 0 0,1 326,202 V202 A16,16 0 0,1 310,218 H278 A16,16 0 0,1 262,202 V202 A16,16 0 0,1 278,186 Z" />
+    </group>
+</vector>

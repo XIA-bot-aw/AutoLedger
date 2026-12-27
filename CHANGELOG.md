@@ -1,0 +1,234 @@
+# 自动记账（AutoLedger）变更说明
+
+本文件记录 AutoLedger 的版本变更，最新条目在最前；v1.4.0 移除无障碍的完整说明保留在后半部分。
+
+## v1.4.2 应用图标按参考图重绘（当前版本）
+
+| 项目 | 内容 |
+|---|---|
+| 应用名称 | 自动记账（AutoLedger） |
+| 版本变更 | v1.4.1（versionCode 7）→ **v1.4.2（versionCode 8）** |
+| 变更类型 | 应用启动图标重绘（按参考图构图与配色，原创矢量） |
+| 数据库 | 保持 v2，无表结构变化 |
+| 产物 | `AutoLedger-v1.4.2.apk`（193,613 字节，v2 签名） |
+| 日期 | 2026-12-28 |
+
+### 变更背景
+
+v1.4.1 的图标虽然也是「保险柜 + 金条」矢量图，但构图（小内胆、深色外环 + 灰绿内环、两枚孤立金条）与用户提供的参考图差异明显。用户要求「将图标换成这个」。参考图带「千库网」水印，属于图库素材，不直接使用也不去水印，改为按参考图的结构与配色重新绘制，使成品在构图、层次和配色上贴近参考图。
+
+### 变更内容
+
+| 项目 | 说明 |
+|---|---|
+| 画板与映射 | 改为在 400×400 画板上按参考图布局绘制（圆形金库门居中、左侧铰链、右侧门闩），再以 0.195 缩放 + 平移整体映射进 108dp 画布；图形占中央约 54dp，仍处于 66dp 安全区 |
+| 外环与门框 | 奶油底色 + 淡奶油光晕；青绿外环含顶部暗部弧与左上方高光弧、3 颗铆钉；右侧暗灰门框弧覆盖 -74° ~ 60° 并带 2 颗铆钉与高光弧 |
+| 内圈层次 | 青绿斜边环（浅色高光弧）+ 深蓝环（高光弧）+ 米色细环三层，各自带深色描边，替代原先单一的深灰 + 绿环结构 |
+| 橙色内胆 | 深红边 + 4 层偏移圆构成的橙红渐变，顶部保留弧形反光；6 枚悬浮金币（外圈暗边 + 亮面 + 高光点） |
+| 金条堆叠 | 放大为占据内胆主体的三段金条（顶部横条、左下条、右下条），各带顶面浅黄高光、右侧橙色暗面，并加两道反光弧 |
+| 左侧铰链 | 青绿座板 + 深青凹槽 + 橙色圆柱把手（竖高光条、底部暗面、顶部亮点）+ 橙色旋钮 + 上下两颗双层圆环螺栓 |
+| 右侧门闩 | 暗灰箭头底板 + 浅绿 / 深青双面楔形尖头 + 橙色横把手（高光条、右端浅色圆点） |
+| 单色主题图标 | `drawable/ic_launcher_monochrome.xml` 按新构图重画：粗圆环 + 两层金条 + 3 枚金币 + 左侧竖把手 + 右侧横门闩 |
+| 预览页 | `preview.html` 的遮罩内按启动器实际可见区域（中央 72dp）以 1.5 倍裁切显示，新增与参考图的并排对照 |
+| 版本信息 | `app/build.gradle.kts` 升至 `versionCode 8` / `versionName "1.4.2"`；设置页文案与 `ActivitySmokeTest` 断言同步为 1.4.2 |
+| 应用内界面 | 未改动，仍为蓝色 Material 主题；仅桌面与系统设置中的启动图标变化 |
+
+### 文件改动清单
+
+| 类别 | 文件 | 说明 |
+|---|---|---|
+| 修改 | `res/drawable/ic_launcher_foreground.xml` | 按参考图构图重绘的前景矢量（约 14 KB，78 条路径） |
+| 修改 | `res/drawable/ic_launcher_monochrome.xml` | 按新构图重画的单色主题图标 |
+| 修改 | `app/build.gradle.kts` | `versionCode 8`、`versionName "1.4.2"` |
+| 修改 | `res/layout/page_settings.xml` | 设置页版本文字改为 v1.4.2 |
+| 修改 | 测试 `ActivitySmokeTest.kt` | 版本断言改为 1.4.2 |
+| 新增 | `AutoLedger-v1.4.2.apk` | 新 Release 包；`AutoLedger-v1.4.1.apk` 保留为旧版备份 |
+| 更新 | `README.md`、`CHANGELOG.md` | 版本、APK 体积、安装命令、图标说明与真机核对项 |
+| 未变 | `res/mipmap-anydpi-v26/*`、`res/values/colors.xml` | 沿用 1.4.1 的自适应图标配置：`icon_bg` 背景 + 前景 + `monochrome` 三层 |
+
+### 兼容性与验证
+
+- 构建：`gradlew.bat assembleRelease` 成功，产物 `AutoLedger-v1.4.2.apk` 193,613 字节；覆盖安装同签名旧版本即可升级，数据库保持 v2。
+- APK 校验：`apksigner verify` 通过（v2 签名，证书 `CN=AutoLedger`）；`aapt2 dump badging` 确认 `versionName 1.4.2 / versionCode 8`，权限仍为 `POST_NOTIFICATIONS`、`FOREGROUND_SERVICE`、`FOREGROUND_SERVICE_SPECIAL_USE`、`REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`（不含 INTERNET）；`ic_launcher` 与 `ic_launcher_round` 均含 `background` / `foreground` / `monochrome` 三层；编译后的前景矢量含 78 条 `pathData`；设置页编译文本为「自动记账 v1.4.2（离线版）」。
+- 单元测试：116 个用例全部通过（0 失败 / 0 错误 / 0 跳过）；`ActivitySmokeTest` 版本断言已更新为 1.4.2。
+- 真机环节：圆形 / 圆角方形遮罩下的实际观感、Android 13+ 主题图标着色仍需在真机桌面确认。
+
+---
+
+## v1.4.1 应用图标更新（初版，已由 v1.4.2 重绘替换）
+
+| 项目 | 内容 |
+|---|---|
+| 应用名称 | 自动记账（AutoLedger） |
+| 版本变更 | v1.4.0（versionCode 6）→ **v1.4.1（versionCode 7）** |
+| 变更类型 | 应用启动图标替换（离线自绘矢量图标） |
+| 数据库 | 保持 v2，无表结构变化 |
+| 产物 | `AutoLedger-v1.4.1.apk`（192,093 字节，v2 签名） |
+| 日期 | 2026-12-28 |
+
+### 变更背景
+
+用户提供一张「保险柜 / 金库门 + 金条」参考图（带「千库网」水印）要求作为 AutoLedger 图标。带水印的图库图片不能直接用作应用资源，本版按参考图的构图与配色（奶油底色、墨绿 / 青绿门框、橙红内胆、金色金条、左侧橙把手铰链、右侧门闩）离线自绘一套原创矢量图标，不引入任何位图或第三方素材。
+
+### 变更内容
+
+| 项目 | 说明 |
+|---|---|
+| 图标前景 `drawable/ic_launcher_foreground.xml` | 重写为 108dp 画布的矢量图：奶油描边环、墨蓝外环、青绿内环（6 + 4 颗铆钉）、橙红内胆、悬浮金币、交叠金条、左侧铰链把手、右侧门闩；整组按 0.94 缩放居中，位于自适应图标安全区内 |
+| 单色主题图标 `drawable/ic_launcher_monochrome.xml` | 新增 Android 13+ 主题图标（圆环 + 门环 + 门把手），由系统着色 |
+| 自适应图标 `mipmap-anydpi-v26/ic_launcher.xml`、`ic_launcher_round.xml` | 背景由 `@color/primary` 改为 `@color/icon_bg`，前景指向新矢量，新增 `monochrome` 层 |
+| 颜色 `values/colors.xml` | 新增 `icon_bg = #FDF3D4`（奶油底色，浅色 / 深色模式共用） |
+| 版本信息 | `app/build.gradle.kts` 升至 `versionCode 7` / `versionName "1.4.1"`；设置页版本文案与 `ActivitySmokeTest` 断言同步为 1.4.1 |
+| 应用内界面 | 未改动，仍为蓝色 Material 主题；图标只影响桌面与系统设置中的启动图标显示 |
+
+### 文件改动清单
+
+| 类别 | 文件 | 说明 |
+|---|---|---|
+| 修改 | `res/drawable/ic_launcher_foreground.xml` | 用保险柜 + 金条矢量替换原白色徽标 |
+| 新增 | `res/drawable/ic_launcher_monochrome.xml` | Android 13+ 单色主题图标 |
+| 修改 | `res/mipmap-anydpi-v26/ic_launcher.xml`、`ic_launcher_round.xml` | 更换背景色引用并加入 `monochrome` 层 |
+| 修改 | `res/values/colors.xml` | 新增 `icon_bg` 颜色 |
+| 修改 | `app/build.gradle.kts` | `versionCode 7`、`versionName "1.4.1"` |
+| 修改 | `res/layout/page_settings.xml` | 设置页版本文字改为 v1.4.1 |
+| 修改 | 测试 `ActivitySmokeTest.kt` | 版本断言改为 1.4.1 |
+| 更新 | `README.md`、`CHANGELOG.md` | 版本、APK 体积、图标说明与真机核对项 |
+
+### 兼容性与验证
+
+- 位图资源：minSdk 为 26（Android 8.0），全版本使用 `mipmap-anydpi-v26` 自适应图标，不需要各密度 PNG。
+- 构建：`gradlew.bat assembleRelease` 成功，产物 `AutoLedger-v1.4.1.apk` 192,093 字节；覆盖安装同签名旧版本即可升级，数据库保持 v2。
+- APK 校验：`apksigner verify` 通过（v2 签名，证书 `CN=AutoLedger`）；`aapt2 dump badging` 确认 `versionName 1.4.1 / versionCode 7`，权限仍为 `POST_NOTIFICATIONS`、`FOREGROUND_SERVICE`、`FOREGROUND_SERVICE_SPECIAL_USE`、`REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`（不含 INTERNET）；`aapt2 dump xmltree` 确认 `ic_launcher` 与 `ic_launcher_round` 均含 `background`（`color/icon_bg`）、`foreground`（`ic_launcher_foreground`）、`monochrome`（`ic_launcher_monochrome`）三层。
+- 单元测试：116 个用例全部通过（0 失败 / 0 错误 / 0 跳过）；`ActivitySmokeTest` 版本断言已更新为 1.4.1。
+- 真机环节：桌面图标在圆形 / 圆角方形遮罩下的显示、Android 13+ 主题图标着色效果，需要在真机桌面确认。
+
+---
+
+## v1.4.0 移除无障碍功能（历史版本）
+
+| 项目 | 内容 |
+|---|---|
+| 应用名称 | 自动记账（AutoLedger） |
+| 版本变更 | v1.3.0（versionCode 5）→ **v1.4.0（versionCode 6）** |
+| 变更类型 | 功能移除（无障碍 / 页面采集）、界面与配置精简 |
+| 数据库 | 保持 v2，无表结构变化 |
+| 产物 | `AutoLedger-v1.4.0.apk`（189,013 字节，v2 签名） |
+| 日期 | 2026-12-28 |
+
+### 一、变更概述
+
+按需求**取消无障碍功能**。本版删除无障碍服务与页面采集、页面解析的全部代码、资源、清单声明和界面入口；自动采集只保留**通知监听**一条通道（微信支付、支付宝、14 家银行动账通知）。后台保活指引、电池优化白名单与运行日志保留，历史数据与已写入的旧版页面采集记录不受影响。
+
+### 变更前后对照
+
+| 对比项 | 变更前（v1.3.0） | 变更后（v1.4.0） |
+|---|---|---|
+| 自动采集通道 | 通知监听 + 无障碍页面采集 | **仅通知监听** |
+| 无障碍服务 | `PayAccessibilityService`，清单声明 `AccessibilityService` | 已删除，清单不再声明 |
+| 需开启的系统权限 | 通知使用权、无障碍服务、电池优化白名单 | 通知使用权、电池优化白名单（两项） |
+| 设置页权限项 | 含「无障碍服务」状态行 | 仅通知使用权、电池优化等本地权限项 |
+| 设置页保活区块 | 「无障碍防关闭」（含连接 / 断开 / 异常诊断） | 「后台保活与运行日志」（无诊断文本） |
+| 首页运行状态 | 显示无障碍、通知监听等多通道状态 | 仅「通知监听 · 微信 · 支付宝」 |
+| 首页权限提示条 | 无障碍未开也会提示 | 不再检测、不再提示无障碍 |
+| 首次引导弹窗 | 三项权限 | 两项权限（通知使用权、电池优化白名单），正向按钮直接跳转通知使用权设置 |
+| 旧版页面采集记录 | 采集方式显示「页面采集」 | 记录保留，显示「页面采集（旧版）」 |
+| 运行日志 | 记录无障碍连接 / 断开 / 页面读取 | 不再记录上述事件，其余日志照旧 |
+| 数据库 | v2 | v2（无变化） |
+
+### 二、移除内容
+
+### 2.1 无障碍与页面采集代码
+
+- 删除 `service/PayAccessibilityService.kt`：不再监听微信 / 支付宝窗口事件，不再遍历节点树、读取页面文本。
+- 删除 `parse/PageParsers.kt`：删除微信 / 支付宝账单详情页文本解析逻辑。
+- 删除 `parse/TimeTextParser.kt`：页面文本中的交易时间解析逻辑一并删除。
+- 删除 `res/xml/accessibility_service_config.xml` 与 `res/drawable/ic_accessibility.xml`。
+- 删除 `strings.xml` 中的无障碍服务名称、描述等文案。
+- `AndroidManifest.xml` 移除原无障碍服务的 `<service>` 声明与 `BIND_ACCESSIBILITY_SERVICE` 权限绑定；清单元件仅剩通知监听服务与前台保活服务。
+
+### 2.2 权限与检测逻辑
+
+- `core/PermissionHelper.kt` 移除 `isAccessibilityEnabled()`、`openAccessibilitySettings()`；保留电池优化直请求、厂商自启动入口、应用详情跳转。
+- `App.kt` 的 `Prefs` 移除无障碍连接 / 断开 / 最近异常摘要等诊断字段（崩溃仍写入运行日志）。
+- `service/KeepAliveService.kt` 仅按通知使用权是否开启决定是否保活，不再判断无障碍状态。
+
+### 2.3 界面与诊断展示
+
+- 设置页：移除「无障碍服务」权限行；删除无障碍连接时间、断开时间 / 原因、最近异常等诊断文本；原「无障碍防关闭」区块更名为「后台保活与运行日志」。
+- 首页：运行状态行只保留通知监听、微信、支付宝；移除无障碍状态与无障碍未开启的提示条；电池优化提醒仍保留。
+- 首次引导：只说明通知使用权与电池优化白名单两项权限，不再引导开启无障碍。
+- 保活指引弹窗：重写为通知监听保活指引（覆盖安装 / 强行停止 / 厂商省电策略 / 电池白名单），保留「自启动 / 后台管理」与「应用详情」入口。
+- 通知监听与保活服务的名称 / 常驻通知文案保持通知采集语义（如「自动记账 · 支付通知采集」），不含无障碍表述。
+
+### 2.4 运行日志
+
+- 不再记录无障碍服务连接、断开与页面读取事件。
+- 仍记录：应用启动、崩溃、通知监听连接 / 断开、通知解析与忽略、入库结果、账单导入 / 导出、预算修改、数据清空。
+
+### 三、保留与兼容内容
+
+- **通知监听自动采集不变**：微信支付、支付宝、14 家银行动账通知的解析、去重、自动入账 / 待确认、分类规则均沿用 v1.3.0 逻辑。
+- **账单导入不变**：设置 → 账单导入，仍支持应用备份 CSV、微信账单 CSV、支付宝新旧版账单 CSV，编码识别与预览去重不变。
+- **其他功能不变**：手动记一笔、疑似重复提示、退款 / AA 回款关联、AA 分摊人数、月度预算与预算方式、商家统计与别名合并、统计图表、深色模式、CSV 备份恢复。
+- **后台保活不变**：`KeepAliveService` 前台服务、通知监听重连后尝试拉起保活、电池优化白名单直请求、厂商自启动入口均保留。
+- **历史数据兼容**：数据库仍为 v2，无升级迁移；旧版页面采集写入的记录（采集方式 `PAGE`）保留，交易详情与待确认编辑页显示「页面采集（旧版）」，其数据可正常查看、编辑、统计与导出。
+- **升级方式**：使用同一签名证书，v1.4.0 可直接覆盖安装 v1.0.0–v1.3.0，账目、规则、关键词与主题设置全部保留。
+
+### 四、文件改动清单
+
+| 类别 | 文件 | 说明 |
+|---|---|---|
+| 删除 | `service/PayAccessibilityService.kt` | 无障碍服务主体 |
+| 删除 | `parse/PageParsers.kt` | 页面文本解析器 |
+| 删除 | `parse/TimeTextParser.kt` | 页面时间文本解析器 |
+| 删除 | `res/xml/accessibility_service_config.xml` | 无障碍服务配置 |
+| 删除 | `res/drawable/ic_accessibility.xml` | 无障碍图标 |
+| 删除 | 测试 `KeepAliveDiagTest.kt`（2 用例） | 无障碍诊断相关测试 |
+| 修改 | `AndroidManifest.xml` | 移除无障碍服务声明 |
+| 修改 | `App.kt` | 移除无障碍诊断字段，保留崩溃写运行日志 |
+| 修改 | `core/PermissionHelper.kt` | 移除无障碍检测与跳转方法 |
+| 修改 | `service/KeepAliveService.kt` | 仅按通知使用权判断保活 |
+| 修改 | `ui/MainActivity.kt` | 首页状态 / 横幅、设置页、首次引导、保活指引移除无障碍；`Origin.PAGE` 显示「页面采集（旧版）」 |
+| 修改 | `ui/PendingEditActivity.kt` | `Origin.PAGE` 显示「页面采集（旧版）」 |
+| 修改 | `res/layout/page_home.xml` | 默认状态文案改为通知监听 / 微信 / 支付宝检测中 |
+| 修改 | `res/layout/page_settings.xml` | 移除无障碍行与诊断块，区块更名，版本文字更新为 1.4.0 |
+| 修改 | `res/values/strings.xml` | 删除无障碍文案，更新保活相关表述 |
+| 修改 | `app/build.gradle.kts` | `versionCode 6`、`versionName "1.4.0"` |
+| 修改 | 测试 `ActivitySmokeTest.kt`、`BillImportAndLogTest.kt` | 无障碍控件断言替换为通知监听断言，版本断言更新为 1.4.0 |
+| 修改 | 测试 `ParseEnginesTest.kt`、`ParserBasicsTest.kt` | 删除 `PageParsersTest`（14 用例）、`TimeTextParserTest`（4 用例） |
+| 新增 | 测试 `KeepAliveSettingsTest.kt`（3 用例） | 首启引导、设置页与保活指引、首页状态与电池优化跳转 |
+| 更新 | `README.md` | 版本号、1.4.0 变更说明、权限步骤、测试统计与真机清单同步 |
+
+### 五、验证情况
+
+- **单元测试**：英文副本路径执行 `gradlew testDebugUnitTest`，`BUILD SUCCESSFUL`，**116 个用例全部通过**（v1.3.0 为 133 个；删除 20 个无障碍相关用例、新增 3 个用例）。
+- **构建**：工作区路径执行 `gradlew.bat assembleRelease` 成功，开启 R8 压缩与资源裁剪。
+- **APK 校验**：`apksigner verify` 通过（v2 签名，证书 `CN=AutoLedger`）；`aapt2 dump badging` 确认 `versionName 1.4.0 / versionCode 6`，权限为 `POST_NOTIFICATIONS`、`FOREGROUND_SERVICE`、`FOREGROUND_SERVICE_SPECIAL_USE`、`REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`，不含 `INTERNET`；清单仅剩 `PayNotificationListener` 与 `KeepAliveService` 两个服务，无 `AccessibilityService`。
+- **源码残留检查**：`app/src/main` 下已无 `Accessibility`、`无障碍`、`PageParsers`、`TimeTextParser` 引用。
+
+### 六、升级后注意事项
+
+1. 覆盖安装后无需再开启无障碍；系统无障碍列表中可能残留旧条目「自动记账 · 支付页面采集」，手动关闭即可，应用已不再使用。
+2. 因不再读取支付页面，通知中缺少的商户名、支付方式等字段不会自动补全，相关记录会进入「待确认」；请在「待确认」页编辑确认，或用「手动记一笔」「账单导入」补录。
+3. 首次引导只提示通知使用权与电池优化两项；请确保通知使用权已开启、电池优化已加入白名单，并按需在厂商设置中允许自启动。
+4. 仍待真机核对：覆盖安装后的设置页 / 首页状态显示、首次引导跳转通知使用权、保活指引弹窗与电池优化弹窗、旧版 `PAGE` 记录文案、系统无障碍列表残留条目可手动关闭。
+
+### 七、回退方式
+
+项目目录保留了 `AutoLedger-v1.3.0.apk`（197,282 字节，同签名，数据库同为 v2）。如需回退：
+
+- 保留数据：`adb install -r -d AutoLedger-v1.3.0.apk`（同签名、数据库版本一致）；
+- 或卸载后安装 v1.3.0（本地数据会清空）。
+
+### 附：版本沿革
+
+| 版本 | versionCode | 主要内容 |
+|---|---|---|
+| v1.0.0 | 1 | 离线自动记账初版：通知监听 + 无障碍页面采集、CSV 备份 |
+| v1.1.0 | 2 | Material 风格改版：四标签、趋势图、分组、搜索筛选、深色模式 |
+| v1.2.0 | 3 | 手动记一笔、疑似重复、退款 / AA 关联、预算与今日可花、商家排行、14 家银行通知、支付平台主动同步 |
+| v1.2.1 | 4 | 无障碍服务防关闭加固与诊断（历史版本） |
+| v1.3.0 | 5 | 取消主动同步，新增微信 / 支付宝账单 CSV 导入与运行日志 |
+| v1.4.0 | 6 | 移除无障碍功能，仅保留通知监听；保活与运行日志保留，历史数据兼容 |
+| v1.4.1 | 7 | 新应用图标初版：离线自绘保险柜 + 金条矢量自适应图标（构图与参考图差异较大） |
+| **v1.4.2** | **8** | **按参考图构图与配色重绘启动图标：圆型金库门、多层内圈、堆叠金条、橙色把手与楔形门闩** |

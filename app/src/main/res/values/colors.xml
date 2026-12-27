@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 主色：沉稳的现代蓝，体现财务工具的可靠感 -->
+    <color name="primary">#2563EB</color>
+    <color name="primary_dark">#1D4ED8</color>
+    <color name="primary_soft">#E8F0FE</color>
+    <color name="on_primary">#FFFFFF</color>
+    <color name="nav_indicator">#E3ECFE</color>
+
+    <!-- 启动图标背景：奶油底色（浅色 / 深色模式共用，不随主题切换） -->
+    <color name="icon_bg">#FDF3D4</color>
+
+    <!-- 首页结余主卡（低对比渐变，避免花哨） -->
+    <color name="hero_start">#2563EB</color>
+    <color name="hero_end">#1E46C7</color>
+    <color name="hero_chip">#2BFFFFFF</color>
+
+    <!-- 背景与容器 -->
+    <color name="bg">#F4F6FA</color>
+    <color name="surface">#FFFFFF</color>
+    <color name="surface_variant">#F1F4F9</color>
+    <color name="input_bg">#F3F5F9</color>
+    <color name="divider">#E8ECF2</color>
+    <color name="track">#E6EAF0</color>
+    <color name="ripple">#14000000</color>
+
+    <!-- 文字 -->
+    <color name="text_primary">#0F172A</color>
+    <color name="text_secondary">#64748B</color>
+    <color name="text_tertiary">#94A3B8</color>
+
+    <!-- 语义色：支出柔和红，收入自然绿 -->
+    <color name="income">#0E9F6E</color>
+    <color name="income_soft">#E6F6EF</color>
+    <color name="expense">#E5484D</color>
+    <color name="expense_soft">#FDECEC</color>
+    <color name="warning">#B45309</color>
+    <color name="warning_bg">#FEF3E2</color>
+    <color name="danger">#DC2626</color>
+    <color name="danger_bg">#FDECEC</color>
+    <color name="success_bg">#E6F6EF</color>
+
+    <!-- 来源标识 -->
+    <color name="wechat">#07A85A</color>
+    <color name="wechat_soft">#E4F7EC</color>
+    <color name="alipay">#1677FF</color>
+    <color name="alipay_soft">#E7F1FF</color>
+
+    <!-- 分类图表配色（环形图、排行、头像共用，深浅色各自适配） -->
+    <color name="cat_1">#F59E0B</color>
+    <color name="cat_2">#3B82F6</color>
+    <color name="cat_3">#EC4899</color>
+    <color name="cat_4">#06B6D4</color>
+    <color name="cat_5">#8B5CF6</color>
+    <color name="cat_6">#EF4444</color>
+    <color name="cat_7">#10B981</color>
+    <color name="cat_8">#22C55E</color>
+    <color name="cat_9">#14B8A6</color>
+    <color name="cat_10">#94A3B8</color>
+</resources>

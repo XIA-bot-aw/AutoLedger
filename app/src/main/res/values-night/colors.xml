@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="primary">#8FB1FF</color>
+    <color name="primary_dark">#6E96F5</color>
+    <color name="primary_soft">#1B2740</color>
+    <color name="on_primary">#0A1A3F</color>
+    <color name="nav_indicator">#1E2D4D</color>
+
+    <color name="hero_start">#2A4696</color>
+    <color name="hero_end">#18285A</color>
+    <color name="hero_chip">#24FFFFFF</color>
+
+    <color name="bg">#0D1117</color>
+    <color name="surface">#151A22</color>
+    <color name="surface_variant">#1C222C</color>
+    <color name="input_bg">#1B222D</color>
+    <color name="divider">#242C38</color>
+    <color name="track">#2A3340</color>
+    <color name="ripple">#33FFFFFF</color>
+
+    <color name="text_primary">#E8EDF5</color>
+    <color name="text_secondary">#97A3B6</color>
+    <color name="text_tertiary">#6C788B</color>
+
+    <color name="income">#3DD68C</color>
+    <color name="income_soft">#123227</color>
+    <color name="expense">#FF6B6E</color>
+    <color name="expense_soft">#3A1E22</color>
+    <color name="warning">#F5B04C</color>
+    <color name="warning_bg">#33270F</color>
+    <color name="danger">#FF7A7A</color>
+    <color name="danger_bg">#3A1F22</color>
+    <color name="success_bg">#123227</color>
+
+    <color name="wechat">#3DD68C</color>
+    <color name="wechat_soft">#123227</color>
+    <color name="alipay">#6BAAFF</color>
+    <color name="alipay_soft">#16263F</color>
+
+    <color name="cat_1">#FBBF24</color>
+    <color name="cat_2">#60A5FA</color>
+    <color name="cat_3">#F472B6</color>
+    <color name="cat_4">#22D3EE</color>
+    <color name="cat_5">#A78BFA</color>
+    <color name="cat_6">#F87171</color>
+    <color name="cat_7">#34D399</color>
+    <color name="cat_8">#4ADE80</color>
+    <color name="cat_9">#2DD4BF</color>
+    <color name="cat_10">#94A3B8</color>
+</resources>
