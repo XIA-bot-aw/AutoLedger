@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>布丁扫描复刻 · 交接卡</title>
+<style>
+  :root{
+    --brand:#FABB06; --ink:#1f2328; --sub:#5d6470; --hint:#8a9199;
+    --line:#e6e8ec; --bg:#f5f5f6; --ok:#129a6b; --warn:#d97706; --todo:#c0392b;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0; padding:24px 16px 56px; background:var(--bg); color:var(--ink);
+    font:15px/1.65 -apple-system,BlinkMacSystemFont,"PingFang SC","Noto Sans CJK SC","Microsoft YaHei",sans-serif;
+    -webkit-text-size-adjust:100%;
+  }
+  .wrap{max-width:780px;margin:0 auto;}
+  header{
+    background:linear-gradient(135deg,#FFD75A,#FABB06); border-radius:18px;
+    padding:22px 22px 18px; color:#3d2c00; box-shadow:0 6px 20px rgba(250,187,6,.28);
+  }
+  header h1{margin:0 0 6px; font-size:22px; letter-spacing:.5px;}
+  header .meta{font-size:13px; opacity:.85; line-height:1.9;}
+  header code{background:rgba(255,255,255,.5); padding:1px 6px; border-radius:5px; font-size:12px;}
+  section{
+    background:#fff; border:1px solid var(--line); border-radius:14px;
+    padding:16px 18px; margin-top:14px;
+  }
+  h2{margin:0 0 10px; font-size:15px; letter-spacing:.4px; display:flex; align-items:center; gap:8px;}
+  h2::before{content:""; width:3px; height:15px; background:var(--brand); border-radius:2px;}
+  h3{margin:14px 0 6px; font-size:13.5px; color:var(--sub); font-weight:600;}
+  p{margin:6px 0;}
+  ul{margin:6px 0; padding-left:20px;}
+  li{margin:3px 0;}
+  code{background:#f2f3f5; padding:1px 6px; border-radius:5px; font-size:12.5px;
+       font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;}
+  pre{
+    background:#1f2328; color:#e6edf3; padding:12px 14px; border-radius:10px;
+    overflow-x:auto; font-size:12px; line-height:1.6; margin:8px 0;
+    font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  }
+  pre .c{color:#8b949e;}
+  table{width:100%; border-collapse:collapse; font-size:13px; margin:8px 0;}
+  th,td{text-align:left; padding:7px 8px; border-bottom:1px solid var(--line); vertical-align:top;}
+  th{color:var(--sub); font-weight:600; background:#fafbfc;}
+  .tag{display:inline-block; padding:1px 8px; border-radius:20px; font-size:11.5px; white-space:nowrap;}
+  .t-ok{background:#e6f7f0; color:var(--ok);}
+  .t-no{background:#fdecea; color:var(--todo);}
+  .t-warn{background:#fef4e6; color:var(--warn);}
+  .grid{display:grid; grid-template-columns:1fr 1fr; gap:10px;}
+  @media(max-width:560px){ .grid{grid-template-columns:1fr;} body{padding:14px 10px 40px;} }
+  .kv{border:1px solid var(--line); border-radius:10px; padding:10px 12px;}
+  .kv b{display:block; font-size:12px; color:var(--hint); font-weight:500; margin-bottom:2px;}
+  .kv span{font-size:13.5px;}
+  .step{border-left:3px solid var(--brand); background:#fffdf4; padding:10px 14px; border-radius:0 10px 10px 0; margin:10px 0;}
+  .step b{font-size:13.5px;}
+  .chk{list-style:none; padding-left:0;}
+  .chk li{padding-left:24px; position:relative; margin:5px 0;}
+  .chk li::before{content:"□"; position:absolute; left:0; color:var(--hint); font-size:15px;}
+  .link{color:#0b6bcb; text-decoration:none; border-bottom:1px dashed #9dc4ec;}
+  footer{text-align:center; color:var(--hint); font-size:12px; margin-top:22px;}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <h1>布丁扫描复刻 · 交接卡</h1>
+    <div class="meta">
+      复刻对象：原版 v3.3.3（<code>com.wibo.bigbang.ocr</code>）<br>
+      当前产物：<code>com.pudding.scan</code> v1.0.0 · debug 签名 · 59MB · minSdk 24 / target 34<br>
+      阶段：<b>代码完成、编译通过；真机相机与 OCR 正在测</b>
+    </div>
+  </header>
+
+  <section>
+    <h2>一、现在卡在哪</h2>
+    <div class="step">
+      <b>第 1 步（进行中）：安装并启动</b><br>
+      已交付 APK，等回传三件事：能否装上、是否停在首页不闪退、四宫格与工具箱是否显示。<br>
+      同时需要：手机型号 + Android 版本（影响权限与 OCR 行为）。
+    </div>
+    <p style="color:var(--sub);font-size:13px;margin-top:10px">
+      本轮前提：本机无 <code>/dev/kvm</code>、无 emulator/system-image，<code>adb devices</code> 为空，
+      因此无法由我在沙箱内驱动真机。测试采用「用户操作 + 我远程判读」模式。
+    </p>
+  </section>
+
+  <section>
+    <h2>二、交付物坐标</h2>
+    <div class="grid">
+      <div class="kv"><b>可安装包</b><span><a class="link" href="computer:///workspace/PuddingScan-1.0.0-debug.apk">PuddingScan-1.0.0-debug.apk</a></span></div>
+      <div class="kv"><b>工程根目录</b><span><code>/workspace/pudding-scan</code></span></div>
+      <div class="kv"><b>Android SDK</b><span><code>/workspace/android-sdk</code>（platform 34 · build-tools 34.0.0）</span></div>
+      <div class="kv"><b>JDK 17</b><span><code>/root/.local/share/mise/installs/java/17.0.21</code></span></div>
+      <div class="kv"><b>构建产物</b><span><code>app/build/outputs/apk/debug/app-debug.apk</code></span></div>
+      <div class="kv"><b>代码规模</b><span>22 个 Kotlin 文件 / 4352 行</span></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>三、验证状态</h2>
+    <table>
+      <tr><th>项</th><th>状态</th><th>依据</th></tr>
+      <tr><td>编译打包</td><td><span class="tag t-ok">已验证</span></td><td>BUILD SUCCESSFUL，产物 61,659,326 字节</td></tr>
+      <tr><td>APK 签名可安装</td><td><span class="tag t-ok">已验证</span></td><td>apksigner：<code>CN=Android Debug</code></td></tr>
+      <tr><td>离线 OCR 模型内置</td><td><span class="tag t-ok">已验证</span></td><td><code>assets/mlkit-google-ocr-models/*</code> 齐全</td></tr>
+      <tr><td>CPU 架构覆盖</td><td><span class="tag t-ok">已验证</span></td><td>arm64-v8a / armeabi-v7a / x86 / x86_64</td></tr>
+      <tr><td>相机权限申请流程</td><td><span class="tag t-ok">代码已确认</span></td><td>CameraScreen.kt:90-96 RequestPermission</td></tr>
+      <tr><td>真机启动 / 首页渲染</td><td><span class="tag t-warn">待验证</span></td><td>等第 1 步回传</td></tr>
+      <tr><td>相机预览 / 自动框选</td><td><span class="tag t-warn">待验证</span></td><td>无设备可跑</td></tr>
+      <tr><td>中文 OCR 识别效果</td><td><span class="tag t-warn">待验证</span></td><td>模型在包内，未实测准确率</td></tr>
+    </table>
+  </section>
+
+  <section>
+    <h2>四、剩余真机测试（4 轮）</h2>
+
+    <h3>第 2 轮 · 相机（重点）</h3>
+    <ul class="chk">
+      <li>先测「拒绝权限」：应提示可从相册导入，不闪退、不黑屏</li>
+      <li>再测允许：预览出现黄色取景框，对准纸张时框贴四边</li>
+      <li>快门进裁剪页；相册可多选（最多 9 张）；闪光灯 / 前后摄</li>
+    </ul>
+
+    <h3>第 3 轮 · 裁剪矫正 + 滤镜（重点）</h3>
+    <ul class="chk">
+      <li>四角拖动、左转 / 右转 / 自动识别</li>
+      <li>矫正结果为<b>正矩形</b>，无黑边、拉伸、斜切</li>
+      <li>7 档滤镜（原图/增强/魔法/黑白/灰度/去阴影/省墨）逐一切换不黑屏</li>
+      <li>勾选「应用到所有页」后追加的页也生效</li>
+    </ul>
+
+    <h3>第 4 轮 · 文档管理 + 导出</h3>
+    <ul class="chk">
+      <li>3 列网格带页码与滤镜角标；长按菜单五项可用</li>
+      <li>导出 PDF / 图片（相册 Pictures/布丁扫描）/ 长图 / 文字</li>
+    </ul>
+
+    <h3>第 5 轮 · OCR + 工具箱</h3>
+    <ul class="chk">
+      <li>文字提取逐页进度 → 中文正文不串行；复制/分享/保存可用</li>
+      <li>表格识别 CSV 分列正确</li>
+      <li>试卷擦除、AI 绘画、照片修复、证件扫描（双图合 A4）各跑一次</li>
+      <li>「我的」页四色主题切换立即生效</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>五、构建命令（务必照抄）</h2>
+    <p style="font-size:13px;color:var(--sub)">三个参数缺一不可：代理走 <code>127.0.0.1:18080</code>；内存必须压到 <code>1536m</code> 并关并行，否则 daemon 被杀。</p>
+    <pre><span class="c"># 编译（改完代码后重新出包）</span>
+cd /workspace/pudding-scan
+export JAVA_HOME=/root/.local/share/mise/installs/java/17.0.21
+gradle :app:assembleDebug --no-daemon \
+  -Dhttps.proxyHost=127.0.0.1 -Dhttps.proxyPort=18080 \
+  -Dhttp.proxyHost=127.0.0.1  -Dhttp.proxyPort=18080
+
+<span class="c"># 复制到交付位置</span>
+cp app/build/outputs/apk/debug/app-debug.apk /workspace/PuddingScan-1.0.0-debug.apk</pre>
+    <p style="font-size:12.5px;color:var(--hint)">
+      注意：<code>~/.gradle/gradle.properties</code> 里的 <code>systemProp.*</code> 代理不生效，只能用命令行 <code>-D</code>。
+    </p>
+  </section>
+
+  <section>
+    <h2>六、代码地图</h2>
+    <table>
+      <tr><th>文件</th><th>行</th><th>职责</th></tr>
+      <tr><td><code>ui/CameraScreen.kt</code></td><td>424</td><td>CameraX 预览 + ImageAnalysis 实时框选 + 相册导入 + 权限</td></tr>
+      <tr><td><code>ui/CropScreen.kt</code></td><td>285</td><td>四角拖动、旋转、坐标映射</td></tr>
+      <tr><td><code>ui/FilterScreen.kt</code></td><td>233</td><td>7 档滤镜缩略图、批量应用、落盘</td></tr>
+      <tr><td><code>ui/DocScreen.kt</code></td><td>475</td><td>页面网格、长按菜单、全屏预览、导出面板</td></tr>
+      <tr><td><code>ui/OcrScreen.kt</code></td><td>160</td><td>逐页识别与进度</td></tr>
+      <tr><td><code>ui/ToolsScreen.kt</code></td><td>395</td><td>证件/表格/擦除/绘画/修复等工具分支</td></tr>
+      <tr><td><code>image/EdgeDetector.kt</code></td><td>159</td><td>Otsu + 最大连通域 + 四极点推算</td></tr>
+      <tr><td><code>image/Perspective.kt</code></td><td>123</td><td>8 元线性方程组求单应矩阵 + 双线性采样</td></tr>
+      <tr><td><code>image/Filters.kt</code></td><td>273</td><td>增强/白平衡/自适应二值/去阴影/省墨/漫画化</td></tr>
+      <tr><td><code>ocr/Ocr.kt</code></td><td>60</td><td>ML Kit 中文识别、行列归并、CSV</td></tr>
+      <tr><td><code>export/Export.kt</code></td><td>167</td><td>PDF / 长图 / 相册 / Downloads / 分享 / A4 合成</td></tr>
+      <tr><td><code>data/DocRepository.kt</code></td><td>189</td><td><code>files/docs/&lt;id&gt;/index.json</code> 持久化（手写 JSON）</td></tr>
+    </table>
+  </section>
+
+  <section>
+    <h2>七、已知缺口与高风险点</h2>
+    <h3>功能缺口</h3>
+    <ul>
+      <li>「口算批改」「拍照翻译」目前只有说明页，未接云端识别</li>
+      <li>全部算法本地实现，无云端增强/去手写能力</li>
+    </ul>
+    <h3>一旦真机反馈异常，优先怀疑</h3>
+    <ul>
+      <li>拒绝相机权限后的降级路径（是否误走 CameraX 绑定）</li>
+      <li>大图解码 OOM（<code>largeHeap</code> 已开，仍可能不够）</li>
+      <li>Android 10+ 分区存储：写相册 / Downloads 的实际落地</li>
+      <li>FileProvider 分享 Uri 授权、相册返回 Uri 的读取权限</li>
+      <li>不同机型的 CameraX 分辨率与自动旋转（竖屏锁定）</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>八、异常怎么回传</h2>
+    <p>有数据线时抓崩溃栈：</p>
+    <pre>adb logcat -b crash -d</pre>
+    <p>没数据线就发三样：<b>哪一步</b> + <b>屏幕现象</b> + <b>截图</b>，我按现象定位改代码再出包。</p>
+  </section>
+
+  <footer>布丁扫描复刻工程 · 交接卡 · 2027-01-01</footer>
+</div>
+</body>
+</html>
