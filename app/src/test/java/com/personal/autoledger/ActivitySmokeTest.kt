@@ -131,7 +131,7 @@ class ActivitySmokeTest {
         // 切到设置页
         activity.findViewById<android.view.View>(R.id.tab_settings).performClick()
         idleUntil { activity.findViewById<TextView>(R.id.set_nls_status).text.toString() != "状态检测中" }
-        assertTrue(activity.findViewById<TextView>(R.id.set_version).text.toString().contains("1.5.0"))
+        assertTrue(activity.findViewById<TextView>(R.id.set_version).text.toString().contains("1.6.0"))
 
         controller.pause().stop().destroy()
     }

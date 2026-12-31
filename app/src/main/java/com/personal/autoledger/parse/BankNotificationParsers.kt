@@ -55,19 +55,47 @@ object BankNotificationParser {
         return BANKS.firstOrNull { pkg in it.packages }
     }
 
-    fun parse(raw: RawNotification): Observation? {
+    fun parse(raw: RawNotification, trace: ParseTrace? = null): Observation? {
         val title = raw.title.trim()
         val full = raw.lines().joinToString(" ")
-        if (full.isBlank()) return null
-        val bank = detectBank(raw.pkg, full) ?: return null
-        if (IGNORE_WORDS.any { full.contains(it) }) return null
+        if (full.isBlank()) {
+            trace?.fail("文本非空", "通知没有任何文本")
+            return null
+        }
+        val bank = detectBank(raw.pkg, full)
+        if (bank == null) {
+            trace?.fail("银行识别", "文本未出现 14 家支持银行的名称，也不是其手机银行 App")
+            return null
+        }
+        trace?.pass("银行识别", bank.name)
+        val ignoreHit = IGNORE_WORDS.firstOrNull { full.contains(it) }
+        if (ignoreHit != null) {
+            trace?.fail("忽略词过滤", "命中「$ignoreHit」（验证码 / 营销 / 账单 / 还款类通知不入账）")
+            return null
+        }
+        trace?.pass("忽略词过滤")
 
         val expenseHit = firstHit(full, EXPENSE_TRIGGERS)
         val incomeHit = firstHit(full, INCOME_TRIGGERS)
         // 方向必须唯一：同时出现支出与收入词时放弃
-        if ((expenseHit == null) == (incomeHit == null)) return null
+        if ((expenseHit == null) == (incomeHit == null)) {
+            trace?.fail(
+                "方向唯一",
+                if (expenseHit != null) "支出与收入触发词同时出现" else "没有出现支出 / 入账类触发词"
+            )
+            return null
+        }
         val type = if (expenseHit != null) TxType.EXPENSE else TxType.INCOME
-        val amount = extractAmount(full) ?: return null
+        val amount = extractAmount(full)
+        if (amount == null) {
+            trace?.fail("金额唯一", "除余额 / 额度 / 手续费之外的金额不唯一或缺失")
+            return null
+        }
+        trace?.pass(
+            "方向与金额",
+            "命中「" + (if (expenseHit != null) expenseHit.first else incomeHit!!.first) +
+                "」→ ${type.label} ¥${Money.formatYuan(amount)}"
+        )
 
         val tail = TAIL.find(full)?.groupValues?.get(1)
         val cardType = when {
@@ -85,6 +113,7 @@ object BankNotificationParser {
         } else ""
         // 防止把银行名 / 营销词当商户
         val cleanMerchant = if (merchant.length < 2 || BANKS.any { b -> merchant.contains(b.name) || merchant.contains("银行") }) "" else merchant
+        trace?.pass("生成账目", if (cleanMerchant.isEmpty()) "商户未提供，将进入待确认" else "商户：$cleanMerchant")
 
         val now = System.currentTimeMillis()
         return Observation(

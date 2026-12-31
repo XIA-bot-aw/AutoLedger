@@ -23,11 +23,16 @@ object PageParsers {
 
     fun isSupportedPackage(pkg: String?): Boolean = pkg == PKG_WECHAT || pkg == PKG_ALIPAY
 
-    fun parse(raw: RawPage): Observation? = when (raw.pkg) {
-        PKG_WECHAT -> WeChatPageParser.parse(raw)
-        PKG_ALIPAY -> AlipayPageParser.parse(raw)
-        else -> null
+    fun parse(raw: RawPage, trace: ParseTrace? = null): Observation? = when (raw.pkg) {
+        PKG_WECHAT -> WeChatPageParser.parse(raw, trace)
+        PKG_ALIPAY -> AlipayPageParser.parse(raw, trace)
+        else -> {
+            trace?.fail("包名支持", "只解析微信（$PKG_WECHAT）与支付宝（$PKG_ALIPAY）页面，当前包名：${pkgOrEmpty(raw.pkg)}")
+            null
+        }
     }
+
+    private fun pkgOrEmpty(pkg: String): String = if (pkg.isBlank()) "（空）" else pkg
 }
 
 /** 页面采集去抖（纯函数）：同一页面内容签名在 SAME_PAGE_MS 内只处理一次，内容变化则立即处理 */
@@ -56,25 +61,54 @@ internal class PageCaptureSpec(
 )
 
 internal object PageParseCore {
-    fun parse(raw: RawPage, spec: PageCaptureSpec): Observation? {
+    fun parse(raw: RawPage, spec: PageCaptureSpec, trace: ParseTrace? = null): Observation? {
         val lines = raw.lines.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
-        if (lines.size < 2) return null
+        if (lines.size < 2) {
+            trace?.fail("内容行数", "页面文本不足 2 行，无法判定为支付 / 账单页")
+            return null
+        }
         val full = lines.joinToString("\n")
 
         // 失败 / 待支付 / 取消 / 退款页面直接放弃
-        if (spec.negative.any { full.contains(it) }) return null
+        val negativeHit = spec.negative.firstOrNull { full.contains(it) }
+        if (negativeHit != null) {
+            trace?.fail("失败 / 取消页过滤", "命中「$negativeHit」")
+            return null
+        }
         // 营销、借贷类页面放弃
-        if (spec.promo.any { full.contains(it) }) return null
+        val promoHit = spec.promo.firstOrNull { full.contains(it) }
+        if (promoHit != null) {
+            trace?.fail("营销页过滤", "命中营销 / 借贷词「$promoHit」")
+            return null
+        }
         // 必须出现账单 / 交易详情类字段标记，避免聊天文本里的「支付成功」误触发
-        if (spec.pageMarkers.none { full.contains(it) }) return null
+        if (spec.pageMarkers.none { full.contains(it) }) {
+            trace?.fail("字段标记", "未出现「${spec.pageMarkers.first()}」等账单详情字段，疑似聊天或列表页")
+            return null
+        }
+        trace?.pass("字段标记", "命中「${spec.pageMarkers.first { full.contains(it) }}」")
 
-        val expenseHit = spec.expenseTriggers.any { full.contains(it) }
-        val incomeHit = spec.incomeTriggers.any { full.contains(it) }
+        val expenseHit = spec.expenseTriggers.firstOrNull { full.contains(it) }
+        val incomeHit = spec.incomeTriggers.firstOrNull { full.contains(it) }
         // 同时命中或都未命中 → 方向不明，放弃
-        if (expenseHit == incomeHit) return null
-        val type = if (expenseHit) TxType.EXPENSE else TxType.INCOME
+        if ((expenseHit != null) == (incomeHit != null)) {
+            trace?.fail(
+                "方向唯一",
+                if (expenseHit != null) "支出与收入触发词同时出现（$expenseHit / $incomeHit）" else "没有出现支付成功 / 收款到账类触发词"
+            )
+            return null
+        }
+        val type = if (expenseHit != null) TxType.EXPENSE else TxType.INCOME
 
-        val amount = PageFields.extractAmount(lines, spec.amountLabels) ?: return null
+        val amount = PageFields.extractAmount(lines, spec.amountLabels)
+        if (amount == null) {
+            trace?.fail("金额唯一", "页面没有唯一的金额（多个金额并列或缺少 ¥ / 实付标签）")
+            return null
+        }
+        trace?.pass(
+            "方向与金额",
+            "命中「${expenseHit ?: incomeHit}」→ ${type.label} ¥${Money.formatYuan(amount)}"
+        )
 
         val merchant = if (type == TxType.EXPENSE) {
             val labelled = PageFields.valueAfterLabel(lines, spec.merchantLabels)
@@ -82,6 +116,7 @@ internal object PageParseCore {
                 ?.takeIf { it.isNotEmpty() && !PageFields.looksLikeNonMerchant(it) }
             labelled ?: PageFields.fallbackMerchant(lines, spec.uiWords)
         } else ""
+        trace?.pass("生成账目", if (merchant.isEmpty()) "商户未识别，将进入待确认" else "商户：$merchant")
 
         val method = PageFields.extractPaymentMethod(lines, spec.methodLabels)
         val explicitTime = TimeTextParser.parse(full, raw.capturedAt)
@@ -277,7 +312,7 @@ object WeChatPageParser {
         uiWords = WECHAT_UI_WORDS
     )
 
-    fun parse(raw: RawPage): Observation? = PageParseCore.parse(raw, SPEC)
+    fun parse(raw: RawPage, trace: ParseTrace? = null): Observation? = PageParseCore.parse(raw, SPEC, trace)
 }
 
 /** 支付宝支付页面解析：支付成功页 / 账单详情页 / 收款到账页 */
@@ -295,7 +330,7 @@ object AlipayPageParser {
         uiWords = ALIPAY_UI_WORDS
     )
 
-    fun parse(raw: RawPage): Observation? = PageParseCore.parse(raw, SPEC)
+    fun parse(raw: RawPage, trace: ParseTrace? = null): Observation? = PageParseCore.parse(raw, SPEC, trace)
 }
 
 private val WECHAT_UI_WORDS = setOf(

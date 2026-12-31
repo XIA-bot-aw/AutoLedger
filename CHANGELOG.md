@@ -2,7 +2,61 @@
 
 本文件记录 AutoLedger 的版本变更，最新条目在最前；v1.4.0 移除无障碍的完整说明保留在后半部分。
 
-## v1.5.0 新增无障碍服务（页面采集）（当前版本）
+## v1.6.0 新增「解析自检」页（当前版本）
+
+| 项目 | 内容 |
+|---|---|
+| 应用名称 | 自动记账（AutoLedger） |
+| 版本变更 | v1.5.0（versionCode 9）→ **v1.6.0（versionCode 10）** |
+| 变更类型 | 功能新增：解析自检（解析链路可解释、多通道自检、入库预演） |
+| 数据库 | 保持 v2，无表结构变化 |
+| 产物 | `AutoLedger-v1.6.0.apk`（211,446 字节，v2 签名） |
+| 日期 | 2026-12-31 |
+| 测试补充 | 新增 `ParseCheckTest`（11 个用例），全量 21 个测试文件 157 个用例全部通过 |
+
+### 变更背景
+
+解析规则是这套 App 的核心，也是最不可观测的部分：真机上「明明付了钱却没记账」时，用户手上只有一条「解析放弃」的文本日志，无法判断是触发词没命中、金额歧义还是被营销词过滤。本版把解析过程变成可自助验证的能力：新增「解析自检」页，粘贴真实文本即可看到完整判定链路。
+
+### 变更内容
+
+| 项目 | 说明 |
+|---|---|
+| 解析追踪 | 新增 `parse/ParseTrace.kt`：逐步记录「通过 / 放弃」与命中的具体词；作为可选参数传入各解析器，传 null 时行为与改造前完全一致 |
+| 解析器改造 | `PageParseCore`、`WeChatNotificationParser`、`AlipayNotificationParser`、`BankNotificationParser`、`PageParsers` 增加 `trace` 参数，在每个提前返回点记录失败原因；解析逻辑、触发词与判定顺序均未改动 |
+| 自检运行器 | 新增 `parse/ParseCheck.kt`：`Channel`（自动识别 / 微信·通知 / 支付宝·通知 / 银行·通知 / 微信·页面 / 支付宝·页面）、自动识别按「通知优先、页面在后」跑满 5 个通道、`ChannelResult.hit` 与 `blockedReason` 统一暴露结论与原因 |
+| 入库预演 | 新增 `core/IngestPreview.kt`：与 `LedgerDao.ingest` 的状态规则保持一致（金额 > 0 且商户非空且命中分类 → 已入账，否则待确认、分类暂记「其他」），并给出分类依据说明 |
+| 自检页面 | 新增 `ui/ParseCheckActivity.kt` + `res/layout/activity_parse_check.xml`：来源渠道选择、多行文本输入、剪贴板粘贴 / 清空、结论卡（可否入账 + 金额 / 商户 / 支付方式 / 时间 / 分类 / 状态）、逐通道结果、解析链路、一键复制诊断文本 |
+| 设置页 | 「后台保活与运行日志」新增「解析自检」行（`set_parse_check`），版本文字改为 v1.6.0 |
+| 清单 | 注册 `ParseCheckActivity`（`exported=false`）；仍不申请 INTERNET |
+| 版本信息 | `versionCode 10` / `versionName "1.6.0"`；`ActivitySmokeTest` 版本断言同步为 1.6.0 |
+
+### 文件改动清单
+
+| 类别 | 文件 | 说明 |
+|---|---|---|
+| 新增 | `app/src/main/java/com/personal/autoledger/parse/ParseTrace.kt` | 解析过程追踪数据结构 |
+| 新增 | `app/src/main/java/com/personal/autoledger/parse/ParseCheck.kt` | 多通道自检运行器 |
+| 新增 | `app/src/main/java/com/personal/autoledger/core/IngestPreview.kt` | 入库结果预演 |
+| 新增 | `app/src/main/java/com/personal/autoledger/ui/ParseCheckActivity.kt` | 解析自检页面 |
+| 新增 | `app/src/main/res/layout/activity_parse_check.xml` | 自检页布局 |
+| 新增 | `app/src/test/java/com/personal/autoledger/ParseCheckTest.kt` | 11 个用例覆盖追踪、通道、预演与页面闭环 |
+| 修改 | `parse/NotificationParsers.kt`、`parse/BankNotificationParsers.kt`、`parse/PageParsers.kt` | 增加 trace 参数与失败原因，判定逻辑不变 |
+| 修改 | `ui/MainActivity.kt`、`res/layout/page_settings.xml`、`AndroidManifest.xml` | 设置页入口、版本文字 v1.6.0、注册 Activity |
+| 修改 | `app/build.gradle.kts`、测试 `ActivitySmokeTest.kt` | 版本 1.6.0 / versionCode 10 与版本断言 |
+| 新增 | `AutoLedger-v1.6.0.apk` | 新 Release 包；`AutoLedger-v1.5.0.apk` 保留为旧版备份 |
+| 更新 | `README.md`、`CHANGELOG.md` | 版本、功能清单、5.6 自检说明、测试统计与真机清单 |
+
+### 兼容性与验证
+
+- 构建：`gradlew.bat assembleRelease` 成功，产物 `AutoLedger-v1.6.0.apk` 211,446 字节；数据库保持 v2，可覆盖安装同签名旧版本。
+- APK 校验：`apksigner verify` 通过（v2 签名，证书 `CN=AutoLedger`）；`aapt2 dump badging` 确认 `versionName 1.6.0 / versionCode 10`，权限仍为 `POST_NOTIFICATIONS`、`FOREGROUND_SERVICE`、`FOREGROUND_SERVICE_SPECIAL_USE`、`REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`（不含 INTERNET）；`aapt2 dump xmltree` 确认清单含 `ParseCheckActivity` 与 `PayAccessibilityService`。
+- 单元测试：21 个测试文件、157 个用例全部通过（0 失败 / 0 错误 / 0 跳过），原 146 个用例全绿即为「解析器加 trace 未改变行为」的回归证据。
+- 自检只读：不写数据库、不发通知、不改开关，仅读取 `rules` 表做分类预演。
+
+---
+
+## v1.5.0 新增无障碍服务（页面采集）（历史版本）
 
 | 项目 | 内容 |
 |---|---|

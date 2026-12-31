@@ -3,14 +3,24 @@
 Android 原生自动记账 App：通过「通知监听」自动采集 **微信支付**、**支付宝** 与 **银行动账通知** 的消费、收入记录，并可用「无障碍页面采集」读取微信 / 支付宝支付页面补充商户名称、支付方式与交易时间；支持手动记一笔与账单 CSV 导入，纯本地离线运行。
 
 - 包名：`com.personal.autoledger`
-- 版本：1.5.0（versionCode 9）
+- 版本：1.6.0（versionCode 10）
 - 最低系统：Android 8.0（API 26），目标 API 35
 - 技术栈：Kotlin + 传统 Android XML 布局 + 系统 SQLite（`SQLiteOpenHelper`）
 - 运行时依赖：仅 Android SDK 与 Kotlin 标准库（无 AndroidX、无第三方库、无 Compose、无 Room）
 - 权限：`POST_NOTIFICATIONS`、`FOREGROUND_SERVICE`、`FOREGROUND_SERVICE_SPECIAL_USE`、`REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`（**未申请 INTERNET**）；无障碍服务由系统 `BIND_ACCESSIBILITY_SERVICE` 绑定，需用户在系统设置手动开启
-- Release 包：已开启 R8 代码压缩 + 资源裁剪；APK 201,502 字节（约 197 KB）
+- Release 包：已开启 R8 代码压缩 + 资源裁剪；APK 211,446 字节（约 206 KB）
 
-### 1.5.0 新增无障碍服务（页面采集）
+### 1.6.0 新增「解析自检」页（当前版本）
+
+- **新增「解析自检」页**（设置 → 后台保活与运行日志 → 解析自检，`ui/ParseCheckActivity.kt`）：把真实收到的通知文案或微信 / 支付宝页面文本粘贴进来，就地跑一遍解析规则，直接回答三个问题——会不会入账、会记成什么（金额 / 类型 / 商户 / 支付方式 / 时间 / 分类 / 已入账或待确认）、卡在哪一步。没有真机时用它验证解析规则，真机上「明明付了钱却没记账」时用它定位原因。
+- **解析过程可解释（`parse/ParseTrace.kt`）**：各解析器新增可选的 `ParseTrace` 参数，在每一步校验通过 / 放弃时记录原因（如「失败 / 取消页过滤：命中「待支付」」「金额唯一：页面没有唯一的金额」「方向唯一：支出与收入触发词同时出现」）。传 null 时行为与改造前完全一致，采集链路的既有逻辑与结果未变。
+- **多通道自检（`parse/ParseCheck.kt`）**：可选「自动识别 / 微信·通知 / 支付宝·通知 / 银行·通知 / 微信·页面 / 支付宝·页面」。自动识别按「通知优先、页面在后」的顺序跑全部 5 个通道，逐条列出结论与放弃原因；多个通道同时命中时明确提示「粘贴文本无法确定来源，真实采集按 App 包名路由」，不给出黑盒结论。
+- **入库预演（`core/IngestPreview.kt`）**：复用 `CategoryEngine` 与 `LedgerDao.ingest` 的入账判定（金额 > 0 且商户非空且命中分类 → 已入账，否则待确认、分类暂记「其他」），提前显示这笔会被记成「餐饮美食 · 已入账」还是「其他 · 待确认」，并说明真实入库还会走 3 分钟去重合并。
+- **只读安全**：自检不写数据库、不发通知、不改任何开关，只读取 `rules` 表做分类预演；结果可一键复制为诊断文本。
+- **版本与兼容**：versionCode 10 / versionName 1.6.0；数据库保持 v2，无表结构变化；同签名可直接覆盖安装 1.5.0 及更早版本。
+- **验证**：157 个单元测试全部通过，其中新增 `ParseCheckTest` 11 个用例（页面通道命中与全部步骤通过、待支付页与多金额歧义的第一个阻断步骤、微信与银行通知通道、自动识别通道顺序与「每个未命中都有原因」、空文本、入库预演与 ingest 规则一致、自检页真实 inflate + 运行 + 复制 + 清空闭环、空输入不产生结果）。
+
+### 1.5.0 新增无障碍服务（页面采集）（历史版本）
 
 - **新增无障碍服务 `PayAccessibilityService`**：仅监听 `com.tencent.mm`（微信）与 `com.eg.android.AlipayGphone`（支付宝）两个包名的窗口变化事件（`TYPE_WINDOW_STATE_CHANGED` / `TYPE_WINDOW_CONTENT_CHANGED`），读取当前页面文本交给 `PageParsers` 解析支付成功页 / 账单详情页，补充通知拿不到的商户名、支付方式与交易时间；写入来源为 `PAGE`（详情与待确认编辑页显示「页面采集」）。
 - **保守解析策略（`parse/PageParsers.kt`）**：页面必须同时出现交易状态触发词（支付成功 / 付款成功 / 收款到账等）、页面字段标记（账单详情 / 交易单号 / 支付方式 / 收款方等）与唯一金额，否则放弃；失败 / 待支付 / 取消 / 退款页、营销页、聊天文本、多金额歧义一律不生成账目。商户优先按「商户全称 / 收款方 / 付款给」等标签取下一行值，标签缺失时取页面上第一个不像界面文案的短文本行；支付方式按「支付方式 / 付款方式」标签或零钱 / 余额宝 / 花呗 / 银行名等关键词提取；交易时间支持 `yyyy-MM-dd HH:mm[:ss]`、`yyyy年M月d日 HH:mm`、`MM月dd日 HH:mm` 与 `HH:mm`，解析不到时取采集时刻（标记为推断时间）。
@@ -129,6 +139,7 @@ gradlew.bat testDebugUnitTest assembleRelease
 | 银行通知采集 | `BankNotificationParser`：14 家银行（招商 / 工商 / 建设 / 农业 / 中国 / 交通 / 邮储 / 平安 / 中信 / 浦发 / 光大 / 兴业 / 民生 / 广发），按银行名或 App 包名识别，提取方向、金额、卡种尾号与可选商户 |
 | 账单导入 | 设置 → 账单导入：自动识别微信账单 CSV / 支付宝账单 CSV（新旧表头）/ 本应用备份 CSV；自动识别 UTF-8 / UTF-16 / GB18030 编码；增量预览去重后只追加新记录 |
 | 运行日志 | 设置 → 后台保活与运行日志 → 运行日志：记录启动、通知监听连接/断开、通知解析、入库、导入导出、预算与异常，最多 400 条；支持查看、复制、导出文本与清空 |
+| 解析自检 | 设置 → 后台保活与运行日志 → 解析自检：粘贴通知 / 页面文本，按通道就地解析，显示是否入账、金额 / 商户 / 分类 / 状态与逐步诊断链路；只读不写库 |
 | 手动记一笔 | 首页「＋ 记一笔」/ 账单页「＋」→ `AddTransactionActivity`：金额、类型、分类、商户、支付方式、日期时间、备注；保存前疑似重复提示 |
 | 数据标准化 | 统一 `Observation` → `Transaction`（金额以「分」存储，时间 epoch 毫秒） |
 | 去重合并 | `DedupePolicy`（时间窗 + 金额 + 来源 + 类型 + 商户兼容性；银行卡额外按支付方式区分）+ `MergePolicy`（字段补齐、待确认重分类、自动转已入账） |
@@ -208,6 +219,14 @@ gradlew.bat testDebugUnitTest assembleRelease
 - **入库与去重**：经 `CsvImporter.planImport` 与现有账目按「类型 + 金额 + 交易时间 + 商户（去空格忽略大小写）」比对，同文件内重复也会跳过；预览确认后单事务只写入新增记录。官方账单记录来源记为对应的微信 / 支付宝、采集方式为 `SYNC`（详情显示「账单导入」）、状态为已入账；分类默认支出「其他」、收入「其他收入」。
 - **限制**：只导入所选文件中的记录；官方账单不包含本应用的退款关联、AA 人数、预算方式，均按默认值导入；同一笔交易在导出文件中出现多条（如部分退款）会按原样导入，需人工处理。
 
+### 5.6 解析自检（`parse/ParseCheck.kt`）
+
+- **定位**：给解析规则一个可自助验证的入口，让「解析放弃」不再是黑盒。入口在设置页「解析自检」，不参与采集链路，也不影响采集结果。
+- **通道**：微信 / 支付宝 / 银行三条通知通道，微信 / 支付宝两条页面通道；「自动识别」按 `AUTO_ORDER`（微信通知 → 支付宝通知 → 银行通知 → 微信页面 → 支付宝页面）依次尝试，第一个命中的通道作为首选结论，其余通道的结论一并列出。
+- **输入构造**：粘贴的整段文本按「标题留空、全文作为正文」交给通知解析器，避免单行文本被当作标题后又被正文过滤掉；页面通道按行切分后交给 `PageParsers`。因此同一段文本在通知与页面两条链路上的差异也能直观看到。
+- **诊断（`ParseTrace`）**：`PageParseCore` 与三个通知解析器在每处提前返回之前写入一条失败步骤（附命中的具体词），因此「第一个未通过的步骤」就是本次没有生成账目的原因；全部步骤通过时 `succeeded()` 为真且解析结果非空，两者严格一致。
+- **不改行为**：`ParseTrace` 是可选参数（默认 `null`），采集服务调用路径完全未变。
+
 ## 六、去重规则
 
 | 新观察来源 | 合并时间窗 | 其他条件 |
@@ -256,9 +275,9 @@ SQLite 文件 `autoledger.db`（应用私有目录），当前版本 **2**：
 
 ## 十、验证情况（如实说明）
 
-### 10.1 已完成的自动化验证（全部通过，共 146 个用例）
+### 10.1 已完成的自动化验证（全部通过，共 157 个用例）
 
-在 `C:\android-tools\projects\AutoLedger` 执行 `gradlew testDebugUnitTest`，结果 `BUILD SUCCESSFUL`（20 个测试文件、146 个用例全部通过，0 失败 / 0 错误 / 0 跳过）：
+在 `C:\android-tools\projects\AutoLedger` 执行 `gradlew testDebugUnitTest`，结果 `BUILD SUCCESSFUL`（21 个测试文件、157 个用例全部通过，0 失败 / 0 错误 / 0 跳过）：
 
 | 测试类 / 文件 | 用例数 | 覆盖内容 |
 |---|---|---|
@@ -282,8 +301,9 @@ SQLite 文件 `autoledger.db`（应用私有目录），当前版本 **2**：
 | `KeepAliveSettingsTest`（Robolectric） | 3 | 首次引导提通知使用权并说明可选无障碍服务、正向按钮跳转通知监听设置；设置页含无障碍服务状态行与「去开启」按钮、页面采集开关、保活指引弹窗标题 / 正文（含无障碍页面采集说明）/ 自启动跳转；首页运行状态含通知监听与页面采集、未加入白名单时点击电池「去设置」发出 `ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` |
 | `PageCaptureTest`（纯逻辑 + Robolectric） | 14 | 微信支付成功页解析（金额 / 商户全称 / 支付方式 / 页面时间 / `origin=PAGE`）、无商户标签回退、收款到账收入页、支付宝支付成功页解析、待支付页拒绝、聊天文本（无页面标记）拒绝、多金额歧义拒绝、标签金额优先、营销页拒绝、非支持包名拒绝、时间解析四种格式与非法日期、页面去抖（同签名 10 秒窗口 / 内容变化立即处理 / 空签名）、无障碍服务开启状态检测（读取 `enabled_accessibility_services`）、页面采集开关默认开启与持久化 |
 | `AccessibilityServiceTest`（Robolectric） | 16 | 无障碍服务连接 / 解绑 / 销毁对连接状态与运行日志的影响；空事件、非微信支付宝包名、非窗口变化类型直接忽略；页面采集关闭后忽略微信页面事件；支付宝收款到账页、收支触发词同时命中拒绝、支付宝退款页拒绝、商户标签优先级、金额标签下一行取值、单行 / 空页面拒绝、重复行不造成金额歧义、商户前缀匹配需冒号或空格、支付方式无标签时按关键词回退、时间解析更多格式与非法值（25:00、2月30日）、包名为空 / 银行包名拒绝、仅其他应用开启无障碍时判定为未开启 |
+| `ParseCheckTest`（纯逻辑 + Robolectric） | 11 | 页面通道命中后字段与解析链路全部通过、待支付页命中「失败 / 取消页过滤」、多金额歧义命中「金额唯一」、微信通知支付文案解析、营销通知被过滤、银行通知识别银行与卡尾号、自动识别跑满 5 个通道并优先取页面命中、每个未命中通道都必须给出原因、空文本提示、入库预演与 `ingest` 状态规则一致、自检页真实 inflate / 运行 / 复制 / 清空闭环、空输入不产生结果 |
 
-另已验证：Release APK 201,502 字节通过 `apksigner verify`（v2 签名，证书 `CN=AutoLedger`）；`aapt2 dump badging` 确认 versionName 1.5.0 / versionCode 9、权限列表为 `POST_NOTIFICATIONS` / `FOREGROUND_SERVICE` / `FOREGROUND_SERVICE_SPECIAL_USE` / `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`，**不含 INTERNET**；`aapt2 dump xmltree` 确认清单声明 `PayAccessibilityService`（`BIND_ACCESSIBILITY_SERVICE`、`android.accessibilityservice.AccessibilityService` intent-filter 与 `android.accessibilityservice` meta-data）；在工作区中文路径 `E:\workbuddy项目\AutoLedger` 下用 `gradlew.bat assembleRelease` 构建成功（单元测试因路径编码限制改在英文路径 `C:\android-tools\projects\AutoLedger` 运行，146 个用例全部通过）。
+另已验证：Release APK 211,446 字节通过 `apksigner verify`（v2 签名，证书 `CN=AutoLedger`）；`aapt2 dump badging` 确认 versionName 1.6.0 / versionCode 10、权限列表为 `POST_NOTIFICATIONS` / `FOREGROUND_SERVICE` / `FOREGROUND_SERVICE_SPECIAL_USE` / `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`，**不含 INTERNET**；`aapt2 dump xmltree` 确认清单声明 `PayAccessibilityService`（`BIND_ACCESSIBILITY_SERVICE`、`android.accessibilityservice.AccessibilityService` intent-filter 与 `android.accessibilityservice` meta-data）与 `ParseCheckActivity`；在工作区中文路径 `E:\workbuddy项目\AutoLedger` 下用 `gradlew.bat assembleRelease` 构建成功（单元测试因路径编码限制改在英文路径 `C:\android-tools\projects\AutoLedger` 运行，157 个用例全部通过）。
 
 ### 10.2 尚未完成：真机实测（本环境没有 Android 手机/模拟器）
 
@@ -291,6 +311,7 @@ SQLite 文件 `autoledger.db`（应用私有目录），当前版本 **2**：
 
 **真机验证清单：**
 
+0. **先用「解析自检」自测规则**：设置 → 解析自检，把真实收到的通知文案（微信 / 支付宝 / 银行）与页面文本分别粘进去，确认结论为「可以生成账目」并核对金额、商户、分类与状态；真机上若没有生成记录，自检给出的第一个阻断步骤就是需要调整的常量位置（`parse/` 下的触发词 / 标签）。
 1. 安装 APK，按「三、首次使用与权限配置」开启通知使用权与无障碍服务（「自动记账 · 支付页面采集」），确认设置页两项状态均为已开启、通知栏出现常驻通知。
 2. 用微信完成一笔小额支付（如 1 元）：观察通知栏是否出现「已自动记账」或「有新的待确认记录」。
    - 若为待确认：进入「待确认」→ 点开记录 → 查看顶部「采集到的原始内容」，确认通知正文是否被解析出金额与方向。
@@ -333,7 +354,7 @@ SQLite 文件 `autoledger.db`（应用私有目录），当前版本 **2**：
 ## 十一、源码结构
 
 ```
-app/src/main/java/com/personal/autoledger/          37 个 Kotlin 文件，约 6,800 行
+app/src/main/java/com/personal/autoledger/          41 个 Kotlin 文件，约 7,300 行
 ├── App.kt                     Application：初始化数据库、单线程 IO 队列、状态存储 Prefs（含预算、监听、无障碍连接状态与页面采集开关）、未捕获异常记录器与启动日志
 ├── model/Models.kt            枚举与数据类（Transaction、Observation、CategoryRule、SettleKind、BudgetMode、BudgetState、MerchantStat 等）
 ├── parse/
@@ -342,11 +363,14 @@ app/src/main/java/com/personal/autoledger/          37 个 Kotlin 文件，约 6
 │   ├── NotificationParsers.kt 微信/支付宝通知解析适配器 + 通知分派
 │   ├── BankNotificationParsers.kt  14 家银行动账通知解析（BankNotificationParser）
 │   ├── PageParsers.kt         无障碍页面采集解析（微信/支付宝支付页、PageThrottle 去抖、TimeTextParser 页面时间）
+│   ├── ParseTrace.kt          解析过程追踪（逐步记录通过 / 放弃原因，可选参数，默认不影响采集）
+│   ├── ParseCheck.kt          解析自检：按通道跑真实解析器并汇总结论（纯函数，只读）
 ├── core/
 │   ├── CategoryEngine.kt      分类规则引擎 + 164 条内置关键词库
 │   ├── DedupePolicy.kt        去重窗口策略 + 合并策略（纯函数）
 │   ├── BudgetCalculator.kt    月度预算占用与今日可花（纯函数）
 │   ├── Ingestor.kt            采集入库统一入口
+│   ├── IngestPreview.kt       入库结果预演（与 ingest 入账状态规则一致，供解析自检使用）
 │   ├── StatsCalculator.kt     统计聚合纯函数（每日/近 6 月桶、按日分组、商家统计、占比、月份偏移）
 │   ├── CsvExporter.kt         CSV 生成（纯函数）
 │   ├── CsvImporter.kt         账单导入解析（备份 CSV / 微信账单 / 支付宝新旧表头自动识别、编码识别、增量导入规划）
@@ -367,6 +391,7 @@ app/src/main/java/com/personal/autoledger/          37 个 Kotlin 文件，约 6
     ├── AddTransactionActivity.kt    手动记一笔（含疑似重复提示）
     ├── MerchantsActivity.kt         商家排行与店名合并
     ├── LogsActivity.kt              运行日志查看 / 复制 / 导出 / 清空
+    ├── ParseCheckActivity.kt        解析自检（粘贴文本 → 通道结论 + 解析链路 + 分类与入账预演）
     ├── Ui.kt                  主题控制（ThemeController）、inset、分类配色映射
     ├── TxnRowBinder.kt        交易行绑定（分类图标、来源标识、金额样式）
     ├── TransactionAdapter.kt  待确认列表适配器
@@ -378,9 +403,9 @@ app/src/main/java/com/personal/autoledger/          37 个 Kotlin 文件，约 6
     ├── RuleDialogs.kt         规则弹窗
     └── widget/Charts.kt       原生 Canvas 图表（每日趋势、月度趋势、分类环形图）
 
-app/src/test/java/com/personal/autoledger/   20 个测试文件（146 个用例）
+app/src/test/java/com/personal/autoledger/   21 个测试文件（157 个用例）
 app/src/main/res/xml/                        accessibility_service_config.xml（无障碍服务配置，限定微信 / 支付宝包名）
-app/src/main/res/layout/                     21 个 XML 布局
+app/src/main/res/layout/                     22 个 XML 布局
 app/src/main/res/drawable/                   57 个矢量图标与背景
 app/src/main/res/values, values-night/       浅色 / 深色配色与样式
 ```

@@ -705,6 +705,9 @@ class MainActivity : Activity() {
         findViewById<View>(R.id.set_logs).setOnClickListener {
             startActivity(Intent(this, LogsActivity::class.java))
         }
+        findViewById<View>(R.id.set_parse_check).setOnClickListener {
+            startActivity(Intent(this, ParseCheckActivity::class.java))
+        }
         findViewById<View>(R.id.set_data_manage).setOnClickListener { showDataManageDialog() }
         findViewById<View>(R.id.set_theme).setOnClickListener { showThemeDialog() }
     }

@@ -25,10 +25,10 @@ object NotificationParsers {
     const val PKG_ALIPAY = "com.eg.android.AlipayGphone"
 
     /** 按包名路由到对应适配器；微信/支付宝以外的通知交给银行动账解析器（不匹配则返回 null） */
-    fun parse(raw: RawNotification): Observation? = when (raw.pkg) {
-        PKG_WECHAT -> WeChatNotificationParser.parse(raw)
-        PKG_ALIPAY -> AlipayNotificationParser.parse(raw)
-        else -> BankNotificationParser.parse(raw)
+    fun parse(raw: RawNotification, trace: ParseTrace? = null): Observation? = when (raw.pkg) {
+        PKG_WECHAT -> WeChatNotificationParser.parse(raw, trace)
+        PKG_ALIPAY -> AlipayNotificationParser.parse(raw, trace)
+        else -> BankNotificationParser.parse(raw, trace)
     }
 }
 
@@ -73,28 +73,55 @@ object WeChatNotificationParser {
     private val PROMO = listOf("优惠券", "立减金", "抽奖", "领券", "最高减", "免单", "借款", "额度", "还款", "账单已出", "免息", "分期")
     private val MERCHANT = Regex("""(?:收款方|商户名称|商户全称|商户|付款方)\s*[:：]\s*([^\s，,。;；|:：]{1,30})""")
 
-    fun parse(raw: RawNotification): Observation? {
+    fun parse(raw: RawNotification, trace: ParseTrace? = null): Observation? {
         val lines = raw.lines()
-        if (lines.isEmpty()) return null
+        if (lines.isEmpty()) {
+            trace?.fail("文本非空", "通知没有任何文本")
+            return null
+        }
         val title = raw.title.trim()
         val full = lines.joinToString(" ")
         // 触发词只在正文里匹配，避免标题「微信支付」等固定文案干扰判定
         val body = lines.filter { it != title }.joinToString(" ")
-        if (body.isEmpty()) return null
+        if (body.isEmpty()) {
+            trace?.fail("正文非空", "除标题外没有正文内容")
+            return null
+        }
         val titleOk = TITLE_OK.any { title.contains(it) } || title.contains("微信支付") || body.contains("微信支付") || body.contains("微信收款助手")
-        if (!titleOk) return null
-        if (PROMO.any { body.contains(it) }) return null
+        if (!titleOk) {
+            trace?.fail("来源识别", "未出现「微信支付」「微信收款助手」等标识，请把通知标题一起粘贴")
+            return null
+        }
+        trace?.pass("来源识别", "微信支付通知")
+        val promoHit = PROMO.firstOrNull { body.contains(it) }
+        if (promoHit != null) {
+            trace?.fail("营销过滤", "命中营销 / 借贷词「$promoHit」")
+            return null
+        }
+        trace?.pass("营销过滤")
 
         val expenseHit = firstHit(body, EXPENSE_TRIGGERS)
         val incomeHit = firstHit(body, INCOME_TRIGGERS)
         // 同时出现支出、收入触发词 → 语义不明，直接放弃，避免生成错误账目
-        if ((expenseHit != null) == (incomeHit != null)) return null
+        if ((expenseHit != null) == (incomeHit != null)) {
+            trace?.fail(
+                "方向唯一",
+                if (expenseHit != null) "支出与收入触发词同时出现" else "没有出现支付成功 / 收款到账类触发词"
+            )
+            return null
+        }
         val hit = expenseHit ?: incomeHit!!
         val type = if (expenseHit != null) TxType.EXPENSE else TxType.INCOME
-        val amount = NotifyAmounts.amountAfterTrigger(body, hit.second) ?: return null
+        val amount = NotifyAmounts.amountAfterTrigger(body, hit.second)
+        if (amount == null) {
+            trace?.fail("金额唯一", "触发词「${hit.first}」之后没有唯一的 ¥ / 元 金额")
+            return null
+        }
+        trace?.pass("方向与金额", "命中「${hit.first}」→ ${type.label} ¥${Money.formatYuan(amount)}")
         val merchant = if (type == TxType.EXPENSE) {
             MERCHANT.find(body)?.groupValues?.get(1)?.let { FieldCleaner.cleanMerchant(it) } ?: ""
         } else ""
+        trace?.pass("生成账目", if (merchant.isEmpty()) "商户未提供，将进入待确认" else "商户：$merchant")
         val now = System.currentTimeMillis()
         val txnTime = if (raw.postTime > 0) raw.postTime else now
         return Observation(
@@ -130,18 +157,37 @@ object AlipayNotificationParser {
     private val PROMO = listOf("优惠券", "红包", "抽奖", "立减", "最高", "免单", "借款", "额度", "还款", "理财", "基金", "收益到账")
     private val MERCHANT = Regex("""(?:收款方|商户名称|商户|收款人|付款给)\s*[:：]\s*([^\s，,。;；|:：]{1,30})""")
 
-    fun parse(raw: RawNotification): Observation? {
+    fun parse(raw: RawNotification, trace: ParseTrace? = null): Observation? {
         val lines = raw.lines()
-        if (lines.isEmpty()) return null
+        if (lines.isEmpty()) {
+            trace?.fail("文本非空", "通知没有任何文本")
+            return null
+        }
         val title = raw.title.trim()
         val full = lines.joinToString(" ")
         // 标题「支付宝」本身含「支付」二字，方向判定与金额提取只使用正文，避免误判
         val body = lines.filter { it != title }.joinToString(" ")
-        if (body.isEmpty()) return null
+        if (body.isEmpty()) {
+            trace?.fail("正文非空", "除标题外没有正文内容")
+            return null
+        }
         val titleOk = TITLE_OK.any { title.contains(it) } || full.contains("支付宝")
-        if (!titleOk) return null
-        if (NEGATIVE.any { body.contains(it) }) return null
-        if (PROMO.any { body.contains(it) }) return null
+        if (!titleOk) {
+            trace?.fail("来源识别", "未出现「支付宝」「交易提醒」等标识，请把通知标题一起粘贴")
+            return null
+        }
+        trace?.pass("来源识别", "支付宝通知")
+        val negativeHit = NEGATIVE.firstOrNull { body.contains(it) }
+        if (negativeHit != null) {
+            trace?.fail("失败 / 待支付过滤", "命中「$negativeHit」")
+            return null
+        }
+        val promoHit = PROMO.firstOrNull { body.contains(it) }
+        if (promoHit != null) {
+            trace?.fail("营销过滤", "命中营销 / 借贷词「$promoHit」")
+            return null
+        }
+        trace?.pass("营销过滤")
 
         val directExpense = firstHit(body, EXPENSE_WORDS)
         val directIncome = firstHit(body, INCOME_WORDS)
@@ -161,13 +207,25 @@ object AlipayNotificationParser {
             looseIncome -> looseIncomeIdx + 2
             else -> null
         }
-        if ((expenseAnchor == null) == (incomeAnchor == null)) return null
+        if ((expenseAnchor == null) == (incomeAnchor == null)) {
+            trace?.fail(
+                "方向唯一",
+                if (expenseAnchor != null) "支出与收入触发词同时出现" else "没有出现付款成功 / 收款成功类触发词"
+            )
+            return null
+        }
         val isExpense = expenseAnchor != null
         val anchor = if (isExpense) expenseAnchor!! else incomeAnchor!!
-        val amount = NotifyAmounts.amountAfterTrigger(body, anchor) ?: return null
+        val amount = NotifyAmounts.amountAfterTrigger(body, anchor)
+        if (amount == null) {
+            trace?.fail("金额唯一", "触发词之后没有唯一的 ¥ / 元 金额")
+            return null
+        }
+        trace?.pass("方向与金额", "→ ${if (isExpense) "支出" else "收入"} ¥${Money.formatYuan(amount)}")
         val merchant = if (isExpense) {
             MERCHANT.find(body)?.groupValues?.get(1)?.let { FieldCleaner.cleanMerchant(it) } ?: ""
         } else ""
+        trace?.pass("生成账目", if (merchant.isEmpty()) "商户未提供，将进入待确认" else "商户：$merchant")
         val now = System.currentTimeMillis()
         val txnTime = if (raw.postTime > 0) raw.postTime else now
         return Observation(

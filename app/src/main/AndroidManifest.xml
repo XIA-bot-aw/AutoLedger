@@ -47,6 +47,9 @@
         <activity
             android:name=".ui.LogsActivity"
             android:exported="false" />
+        <activity
+            android:name=".ui.ParseCheckActivity"
+            android:exported="false" />
 
         <service
             android:name=".service.PayNotificationListener"
