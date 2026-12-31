@@ -193,6 +193,33 @@ class ReviewReportTest {
         assertEquals(75, coverage.autoRate)
     }
 
+    @Test
+    fun coverageIgnoresIncomeRecords() {
+        // 收入（工资 / 退款）不计入命中率：收入分类只有两类，与商户关键词规则关系不大，
+        // 否则「星巴克」的退款会被算成「星巴克未命中」
+        val txns = listOf(
+            txn("星巴克", 3000, Categories.FOOD, at(2026, 11, 3)),
+            txn("某公司", 800000, Categories.SALARY, at(2026, 11, 4), type = TxType.INCOME),
+            txn("星巴克", 500, Categories.OTHER_INCOME, at(2026, 11, 5), type = TxType.INCOME)
+        )
+        val coverage = RuleCoverageCalculator.analyze(txns, emptyList(), builtin)
+
+        assertEquals("只统计已入账支出", 1, coverage.total)
+        assertEquals(1, coverage.builtinHits)
+        assertEquals(0, coverage.misses)
+        assertEquals(100, coverage.autoRate)
+        assertTrue(coverage.missMerchants.isEmpty())
+    }
+
+    @Test
+    fun changePercentIsNotClampedToOneHundred() {
+        // 结余从负数转正时涨跌幅会远超 100%，不能截断成 100%
+        assertEquals(492, com.personal.autoledger.core.changePercent(1192800L, -304500L))
+        assertEquals(100, com.personal.autoledger.core.changePercent(2000L, 1000L))
+        assertEquals(50, com.personal.autoledger.core.changePercent(500L, 1000L))
+        assertEquals(0, com.personal.autoledger.core.changePercent(1000L, 0L))
+    }
+
     // ---------------------------------------------------------------- 月度复盘
 
     @Test

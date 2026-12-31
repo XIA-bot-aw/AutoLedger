@@ -3,6 +3,7 @@ package com.personal.autoledger.core
 import com.personal.autoledger.model.CategoryRule
 import com.personal.autoledger.model.Transaction
 import com.personal.autoledger.model.TxStatus
+import com.personal.autoledger.model.TxType
 
 /** 单个商户的汇总（未命中 / 待确认集中商户共用） */
 data class MerchantCase(val merchant: String, val count: Int, val amountCents: Long)
@@ -20,8 +21,9 @@ data class MismatchCase(
 )
 
 /**
- * 规则命中情况（口径：只统计已入账记录，待确认记录尚未人工定分类，不参与命中率）。
- * @property autoRate 命中率百分比（命中规则的笔数 / 已入账笔数）
+ * 规则命中情况（口径：只统计已入账的**支出**记录——收入分类只有两类且与商户关键词关系不大，
+ * 把退款 / 工资算进来会让「未命中商户」出现本该自动归类的商户）。
+ * @property autoRate 命中率百分比（命中规则的支出笔数 / 已入账支出笔数）
  */
 data class RuleCoverage(
     val total: Int,
@@ -39,7 +41,7 @@ data class RuleCoverage(
 
 /**
  * 分类规则命中率复盘（纯函数，不读写数据库）。
- * 用与自动记账完全同源的 [CategoryEngine.explain] 重跑每一条已入账记录，
+ * 用与自动记账完全同源的 [CategoryEngine.explain] 重跑每一条已入账支出，
  * 因此结论可直接对照：命中什么词、给什么分类、和实际记录是否一致。
  */
 object RuleCoverageCalculator {
@@ -53,7 +55,9 @@ object RuleCoverageCalculator {
         userRules: List<CategoryRule>,
         builtinRules: List<CategoryRule>
     ): RuleCoverage {
-        val confirmed = transactions.filter { it.status == TxStatus.CONFIRMED && it.amountCents > 0 }
+        val confirmed = transactions.filter {
+            it.status == TxStatus.CONFIRMED && it.amountCents > 0 && it.type == TxType.EXPENSE
+        }
         var userHits = 0
         var builtinHits = 0
         var misses = 0

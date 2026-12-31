@@ -102,7 +102,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:lineSpacingExtra="3dp"
-                android:text="用与自动记账完全相同的规则，重跑所选月份每一条已入账记录：命中什么词、给出什么分类、和你实际记的分类是否一致；同时给出这个月与上月的收支对比和待确认积压。全部在本机计算，不联网。" />
+                android:text="用与自动记账完全相同的规则，重跑所选月份每一条已入账支出：命中什么词、给出什么分类、和你实际记的分类是否一致；同时给出这个月与上月的收支对比和待确认积压。全部在本机计算，不联网。" />
 
             <TextView
                 style="@style/TextSection"
@@ -499,7 +499,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="10dp"
                 android:lineSpacingExtra="3dp"
-                android:text="口径说明：只统计已入账记录；支出为扣除关联退款 / AA 回款后的净额；命中率 = 命中规则的笔数 ÷ 已入账笔数。命中率低说明关键词库还没覆盖你的常用商户，可在上面的未命中列表里逐个补规则。" />
+                android:text="口径说明：命中率只统计已入账支出（收入分类只有两类，把退款 / 工资算进来会出现「本该自动归类的商户被判未命中」）；支出为扣除关联退款 / AA 回款后的净额；命中率 = 命中规则的支出笔数 ÷ 已入账支出笔数。命中率低说明关键词库还没覆盖你的常用商户，可在上面的未命中列表里逐个补规则。" />
         </LinearLayout>
     </ScrollView>
 </LinearLayout>

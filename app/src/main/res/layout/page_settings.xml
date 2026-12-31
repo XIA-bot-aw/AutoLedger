@@ -1270,7 +1270,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:fontFamily="sans-serif-medium"
-                        android:text="自动记账 v1.8.0（离线版）"
+                        android:text="自动记账 v1.8.1（离线版）"
                         android:textColor="@color/text_primary"
                         android:textSize="15sp" />
 

@@ -62,9 +62,9 @@ data class MonthlyReview(
         sb.append("共 ").append(txnCount).append(" 笔（上月 ").append(prevTxnCount).append(" 笔），有记账 ")
             .append(activeDays).append(" 天，日均支出 ¥").append(Money.formatGrouped(dailyAverageCents)).append("\n")
 
-        sb.append("\n【自动分类效果】\n")
+        sb.append("\n【自动分类效果（仅支出）】\n")
         sb.append("规则命中率 ").append(coverage.autoRate).append("%（")
-            .append(coverage.hits).append("/").append(coverage.total).append(" 笔）：用户规则 ")
+            .append(coverage.hits).append("/").append(coverage.total).append(" 笔支出）：用户规则 ")
             .append(coverage.userHits).append(" 笔、内置关键词 ").append(coverage.builtinHits)
             .append(" 笔、未命中 ").append(coverage.misses).append(" 笔\n")
         if (coverage.missMerchants.isNotEmpty()) {
@@ -116,10 +116,21 @@ data class MonthlyReview(
         if (previous <= 0) return if (current > 0) "新增" else "持平"
         val diff = current - previous
         if (diff == 0L) return "持平"
-        val pct = StatsCalculator.percent(kotlin.math.abs(diff), previous)
         val sign = if (diff > 0) "↑" else "↓"
-        return "$sign$pct%"
+        return "$sign${changePercent(current, previous)}%"
     }
+}
+
+/**
+ * 环比涨跌百分比（四舍五入，**不做 0..100 截断**：支出翻倍就是 ↑100%，
+ * 从负数结余转正这类变化可能远超 100%，截断会给出误导性的数字）。
+ * @param previous 为 0 时无意义，返回 0，调用方应按「新增 / 持平」展示
+ */
+fun changePercent(current: Long, previous: Long): Int {
+    val base = kotlin.math.abs(previous)
+    if (base == 0L) return 0
+    val diff = kotlin.math.abs(current - previous)
+    return ((diff * 100 + base / 2) / base).toInt()
 }
 
 /**

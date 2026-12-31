@@ -19,6 +19,7 @@ import com.personal.autoledger.core.DateUtils
 import com.personal.autoledger.core.MonthlyReview
 import com.personal.autoledger.core.ReviewCalculator
 import com.personal.autoledger.core.StatsCalculator
+import com.personal.autoledger.core.changePercent
 import com.personal.autoledger.model.CategoryRule
 import com.personal.autoledger.parse.Money
 
@@ -211,14 +212,14 @@ class ReviewActivity : Activity() {
                 "日均支出 ¥${Money.formatGrouped(review.dailyAverageCents)}"
     }
 
-    /** 环比文案：与上月对比的涨跌，上月无数据时说明原因 */
+    /** 环比文案：与上月对比的涨跌（百分比不截断到 100%），上月无数据时说明原因 */
     private fun deltaText(current: Long, previous: Long): String {
         if (previous == 0L) return if (current == 0L) "与上月持平" else "上月无数据"
         val diff = current - previous
         if (diff == 0L) return "与上月持平"
-        val pct = StatsCalculator.percent(kotlin.math.abs(diff), kotlin.math.abs(previous))
         val arrow = if (diff > 0) "↑" else "↓"
-        return "较上月 $arrow$pct%（" + (if (diff > 0) "+" else "-") + "¥" + Money.formatGrouped(kotlin.math.abs(diff)) + "）"
+        return "较上月 $arrow${changePercent(current, previous)}%（" +
+            (if (diff > 0) "+" else "-") + "¥" + Money.formatGrouped(kotlin.math.abs(diff)) + "）"
     }
 
     private fun renderCategories(review: MonthlyReview) {
