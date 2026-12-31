@@ -2,7 +2,61 @@
 
 本文件记录 AutoLedger 的版本变更，最新条目在最前；v1.4.0 移除无障碍的完整说明保留在后半部分。
 
-## v1.6.0 新增「解析自检」页（当前版本）
+## v1.7.0 待确认批量处理 + 一键生成规则（当前版本）
+
+| 项目 | 内容 |
+|---|---|
+| 应用名称 | 自动记账（AutoLedger） |
+| 版本变更 | v1.6.0（versionCode 10）→ **v1.7.0（versionCode 11）** |
+| 变更类型 | 功能新增：待确认多选批量处理（确认入账 / 改分类 / 生成规则 / 删除） |
+| 数据库 | 保持 v2，无表结构变化 |
+| 产物 | `AutoLedger-v1.7.0.apk`（217,906 字节，v2 签名） |
+| 日期 | 2026-12-31 |
+| 测试补充 | 新增 `BatchPendingTest`（12 个用例），全量 22 个测试文件 169 个用例全部通过 |
+
+### 变更背景
+
+待确认列表此前只能逐条点开编辑：字段不完整或未命中分类的记录一多，逐条补全几乎不可用；而规则页与关键词页只有「关键词 → 分类」的正向录入，缺少「从已有数据反向沉淀规则」的入口。本版把这两件事连起来：先在待确认页把一批记录批量确认或批量改分类，再一键把商户与分类沉淀为用户规则，下次同类支付直接自动归类。
+
+### 变更内容
+
+| 项目 | 说明 |
+|---|---|
+| 多选模式 | `ui/TransactionAdapter.kt` 增加选中集合与 `selectionMode`；行尾勾选框（`item_check`）仅在多选模式显示；`ui/PendingActivity.kt` 支持右上角「批量」与长按条目两种入口，进入时默认全选，支持「全选 / 全不选」，操作完成后自动退出 |
+| 批量确认入账 | `LedgerDao.confirmPendingBatch(ids, saveRule)`：按记录现有内容转为已入账，不修改金额、商户、时间与分类；金额 ≤ 0、商户为空、分类与类型不匹配、非待确认记录与不存在的 id 一律计入 skipped；单事务完成 |
+| 批量改分类 | `LedgerDao.updateCategoryBatch(ids, category, saveRule)`：统一改分类且不改入账状态，分类与记录类型不匹配的记录跳过；`saveRule=true` 时为每条记录的非空商户写入用户规则 |
+| 一键生成规则 | `LedgerDao.generateRulesBatch(ids)`：按记录生成 `merchant → category` 用户规则（`priority=1`），同一商户（忽略大小写与首尾空白）只生成一条，取列表中先出现的分类；缺商户或分类非法的记录跳过。另新增 `hasUserRule(keyword)` 便于判断是否已有同名规则 |
+| 批量删除 | `LedgerDao.deleteTransactions(ids)`：单事务逐条删除，返回实际删除条数；界面侧二次确认后执行 |
+| 批量结果 | 新增 `data/BatchResult(ok, skipped)`：界面按「处理 N 笔 / 跳过 M 笔」如实提示，不把跳过当成功 |
+| 批量改分类弹窗 | 新增 `res/layout/dialog_batch_category.xml` + `RuleDialogs.showBatchCategory`：选择目标分类 + 「同时保存为商户分类规则」勾选项 |
+| 清单 | 未新增 Activity，无需改 Manifest；仍不申请 INTERNET |
+| 版本信息 | `versionCode 11` / `versionName "1.7.0"`；设置页版本文字与 `ActivitySmokeTest` 版本断言同步为 1.7.0 |
+
+### 文件改动清单
+
+| 类别 | 文件 | 说明 |
+|---|---|---|
+| 新增 | `app/src/main/res/layout/dialog_batch_category.xml` | 批量改分类弹窗布局 |
+| 新增 | `app/src/test/java/com/personal/autoledger/BatchPendingTest.kt` | 12 个用例覆盖批量确认 / 改分类 / 生成规则 / 删除与页面闭环 |
+| 修改 | `data/LedgerDao.kt` | 新增批量方法、`hasUserRule` 与 `BatchResult` |
+| 修改 | `ui/PendingActivity.kt` | 多选模式与四个批量操作入口 |
+| 修改 | `ui/TransactionAdapter.kt` | 选中集合、全选 / 切换 / 选中项查询 |
+| 修改 | `ui/RuleDialogs.kt` | 新增 `showBatchCategory` |
+| 修改 | `res/layout/activity_pending.xml`、`res/layout/item_transaction.xml` | 顶部「批量」按钮、底部批量操作栏、行尾勾选框 |
+| 修改 | `app/build.gradle.kts`、`res/layout/page_settings.xml`、测试 `ActivitySmokeTest.kt` | 版本 1.7.0 / versionCode 11 与版本断言 |
+| 新增 | `AutoLedger-v1.7.0.apk` | 新 Release 包；`AutoLedger-v1.6.0.apk` 保留为旧版备份 |
+| 更新 | `README.md`、`CHANGELOG.md` | 版本、功能清单、测试统计与批量处理说明 |
+
+### 兼容性与验证
+
+- 构建：`gradlew.bat assembleRelease` 成功，产物 `AutoLedger-v1.7.0.apk` 217,906 字节；数据库保持 v2，可覆盖安装同签名旧版本。
+- APK 校验：`apksigner verify` 通过（v2 签名，证书 `CN=AutoLedger`）；`aapt2 dump badging` 确认 `versionName 1.7.0 / versionCode 11`，权限仍为 `POST_NOTIFICATIONS`、`FOREGROUND_SERVICE`、`FOREGROUND_SERVICE_SPECIAL_USE`、`REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`（不含 INTERNET）。
+- 单元测试：22 个测试文件、169 个用例全部通过（0 失败 / 0 错误 / 0 跳过），原 157 个用例全绿即为「列表与列表行布局改动未影响账单页」的回归证据。
+- 数据安全：批量确认只把「金额 > 0 且商户非空且分类合法」的记录转为已入账，其余保持待确认并提示原因；批量删除需二次确认。
+
+---
+
+## v1.6.0 新增「解析自检」页（历史版本）
 
 | 项目 | 内容 |
 |---|---|

@@ -445,6 +445,152 @@ class LedgerDao(private val helper: DbHelper) {
         db().delete(DbHelper.TABLE_TXN, "id = ?", arrayOf(id.toString())) > 0
     }
 
+    // ---------------------------------------------------------------- 待确认批量处理
+
+    /**
+     * 批量确认入账：按记录现有字段直接转为已入账，不修改金额、商户、时间与分类。
+     * 金额 ≤ 0、商户为空或分类与类型不匹配的记录无法自动确认，计入 skipped 由用户逐条编辑。
+     * 全部记录在同一个事务内完成，不会出现「部分入账」的中间状态。
+     */
+    fun confirmPendingBatch(ids: List<Long>, saveRule: Boolean = false): BatchResult = synchronized(writeLock) {
+        if (ids.isEmpty()) return BatchResult(0, 0)
+        val database = db()
+        val now = System.currentTimeMillis()
+        database.beginTransaction()
+        try {
+            var ok = 0
+            var skipped = 0
+            for (id in ids) {
+                val txn = getById(id)
+                val merchant = FieldCleaner.cleanMerchant(txn?.merchant.orEmpty())
+                if (txn == null || txn.status != TxStatus.PENDING || txn.amountCents <= 0 ||
+                    merchant.isEmpty() || !Categories.isValidFor(txn.type, txn.category)
+                ) {
+                    skipped++
+                    continue
+                }
+                val cv = ContentValues().apply {
+                    put("merchant", merchant)
+                    put("status", TxStatus.CONFIRMED.code)
+                    put("updated_at", now)
+                }
+                if (database.update(DbHelper.TABLE_TXN, cv, "id = ?", arrayOf(id.toString())) > 0) {
+                    if (saveRule) upsertUserRule(database, merchant, txn.category)
+                    ok++
+                } else {
+                    skipped++
+                }
+            }
+            database.setTransactionSuccessful()
+            BatchResult(ok, skipped)
+        } finally {
+            database.endTransaction()
+        }
+    }
+
+    /**
+     * 批量改分类：只改分类，不动金额与入账状态。
+     * 分类与记录类型不匹配（例如给收入记录设「餐饮美食」）的记录跳过。
+     * @param saveRule 为每条记录的非空商户写入「商户 → 分类」用户规则，下次采集自动归类
+     */
+    fun updateCategoryBatch(
+        ids: List<Long>,
+        category: String,
+        saveRule: Boolean = false
+    ): BatchResult = synchronized(writeLock) {
+        if (ids.isEmpty()) return BatchResult(0, 0)
+        if (category !in Categories.ALL) return BatchResult(0, ids.size)
+        val database = db()
+        val now = System.currentTimeMillis()
+        database.beginTransaction()
+        try {
+            var ok = 0
+            var skipped = 0
+            for (id in ids) {
+                val txn = getById(id)
+                if (txn == null || !Categories.isValidFor(txn.type, category)) {
+                    skipped++
+                    continue
+                }
+                val cv = ContentValues().apply {
+                    put("category", category)
+                    put("updated_at", now)
+                }
+                if (database.update(DbHelper.TABLE_TXN, cv, "id = ?", arrayOf(id.toString())) > 0) {
+                    if (saveRule) upsertUserRule(database, FieldCleaner.cleanMerchant(txn.merchant), category)
+                    ok++
+                } else {
+                    skipped++
+                }
+            }
+            database.setTransactionSuccessful()
+            BatchResult(ok, skipped)
+        } finally {
+            database.endTransaction()
+        }
+    }
+
+    /**
+     * 从选中的记录一键生成「商户 → 分类」用户规则（优先级最高）。
+     * 同一商户（忽略大小写与首尾空白）只生成一条规则，取最先出现的分类；
+     * 商户为空或分类不在分类体系内的记录跳过。
+     */
+    fun generateRulesBatch(ids: List<Long>): BatchResult = synchronized(writeLock) {
+        if (ids.isEmpty()) return BatchResult(0, 0)
+        val database = db()
+        database.beginTransaction()
+        try {
+            val handled = HashSet<String>()
+            var ok = 0
+            var skipped = 0
+            for (id in ids) {
+                val txn = getById(id)
+                val merchant = FieldCleaner.cleanMerchant(txn?.merchant.orEmpty())
+                if (merchant.isEmpty() || txn == null || txn.category !in Categories.ALL) {
+                    skipped++
+                    continue
+                }
+                val key = merchant.lowercase()
+                if (!handled.add(key)) continue
+                upsertUserRule(database, merchant, txn.category)
+                ok++
+            }
+            database.setTransactionSuccessful()
+            BatchResult(ok, skipped)
+        } finally {
+            database.endTransaction()
+        }
+    }
+
+    /** 批量删除记录（含已入账与待确认）；返回实际删除条数 */
+    fun deleteTransactions(ids: List<Long>): Int = synchronized(writeLock) {
+        if (ids.isEmpty()) return 0
+        val database = db()
+        database.beginTransaction()
+        try {
+            var deleted = 0
+            for (id in ids) {
+                deleted += database.delete(DbHelper.TABLE_TXN, "id = ?", arrayOf(id.toString()))
+            }
+            database.setTransactionSuccessful()
+            deleted
+        } finally {
+            database.endTransaction()
+        }
+    }
+
+    /** 某商户是否已有用户自定义规则（供「一键生成规则」去重提示） */
+    fun hasUserRule(keyword: String): Boolean {
+        val kw = keyword.trim()
+        if (kw.isEmpty()) return false
+        db().rawQuery(
+            "SELECT COUNT(*) FROM ${DbHelper.TABLE_RULES} WHERE priority = ? AND keyword = ?",
+            arrayOf(CategoryRule.PRIORITY_USER.toString(), kw)
+        ).use { c ->
+            return if (c.moveToFirst()) c.getInt(0) > 0 else false
+        }
+    }
+
     /** 清空全部交易记录与商家合并别名（不影响分类规则与关键词库）；返回删除条数 */
     fun clearAllTransactions(): Int = synchronized(writeLock) {
         val deleted = db().delete(DbHelper.TABLE_TXN, null, null)
@@ -752,4 +898,9 @@ class LedgerDao(private val helper: DbHelper) {
         private const val COLUMNS =
             "id, amount_cents, type, merchant, txn_time, payment_method, source, category, remark, status, raw_text, origin, time_inferred, created_at, updated_at, link_id, settle_kind, aa_people, budget_mode"
     }
+}
+
+/** 批量处理结果：成功处理与因校验不通过被跳过的条数 */
+data class BatchResult(val ok: Int, val skipped: Int) {
+    val total: Int get() = ok + skipped
 }

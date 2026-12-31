@@ -3,6 +3,7 @@ package com.personal.autoledger.ui
 import android.app.Activity
 import android.app.AlertDialog
 import android.widget.ArrayAdapter
+import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.Spinner
 import android.widget.Toast
@@ -41,6 +42,32 @@ object RuleDialogs {
             }
             val category = categories[categorySpinner.selectedItemPosition.coerceIn(0, categories.size - 1)]
             onSave(keyword, category)
+            dialog.dismiss()
+        }
+    }
+
+    /**
+     * 批量改分类弹窗：只选目标分类，可勾选「同时保存为商户分类规则」。
+     * @param onSave 校验通过后的回调（目标分类, 是否保存商户规则）
+     */
+    fun showBatchCategory(activity: Activity, title: String, onSave: (String, Boolean) -> Unit) {
+        val view = activity.layoutInflater.inflate(R.layout.dialog_batch_category, null)
+        val categorySpinner = view.findViewById<Spinner>(R.id.dlg_batch_category)
+        val saveRuleBox = view.findViewById<CheckBox>(R.id.dlg_batch_save_rule)
+        categorySpinner.adapter = ArrayAdapter(
+            activity, android.R.layout.simple_spinner_item, Categories.ALL
+        ).apply { setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item) }
+
+        val dialog = AlertDialog.Builder(activity)
+            .setTitle(title)
+            .setView(view)
+            .setPositiveButton("确定", null)
+            .setNegativeButton("取消", null)
+            .create()
+        dialog.show()
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+            val category = Categories.ALL[categorySpinner.selectedItemPosition.coerceIn(0, Categories.ALL.size - 1)]
+            onSave(category, saveRuleBox.isChecked)
             dialog.dismiss()
         }
     }

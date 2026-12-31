@@ -3,14 +3,24 @@
 Android 原生自动记账 App：通过「通知监听」自动采集 **微信支付**、**支付宝** 与 **银行动账通知** 的消费、收入记录，并可用「无障碍页面采集」读取微信 / 支付宝支付页面补充商户名称、支付方式与交易时间；支持手动记一笔与账单 CSV 导入，纯本地离线运行。
 
 - 包名：`com.personal.autoledger`
-- 版本：1.6.0（versionCode 10）
+- 版本：1.7.0（versionCode 11）
 - 最低系统：Android 8.0（API 26），目标 API 35
 - 技术栈：Kotlin + 传统 Android XML 布局 + 系统 SQLite（`SQLiteOpenHelper`）
 - 运行时依赖：仅 Android SDK 与 Kotlin 标准库（无 AndroidX、无第三方库、无 Compose、无 Room）
 - 权限：`POST_NOTIFICATIONS`、`FOREGROUND_SERVICE`、`FOREGROUND_SERVICE_SPECIAL_USE`、`REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`（**未申请 INTERNET**）；无障碍服务由系统 `BIND_ACCESSIBILITY_SERVICE` 绑定，需用户在系统设置手动开启
-- Release 包：已开启 R8 代码压缩 + 资源裁剪；APK 211,446 字节（约 206 KB）
+- Release 包：已开启 R8 代码压缩 + 资源裁剪；APK 217,906 字节（约 213 KB）
 
-### 1.6.0 新增「解析自检」页（当前版本）
+### 1.7.0 待确认批量处理与一键生成规则（当前版本）
+
+- **待确认多选模式**：待确认页右上角「批量」或长按任意条目进入多选，进入时默认全选（积压时最常见的是「全部确认 / 全部改分类」）；行尾出现勾选框，点击行即切换选中，「全选 / 全不选」一键切换，操作完成后自动退出多选模式。
+- **批量确认入账**：按记录现有内容直接转为已入账，不修改金额、商户、时间与分类；缺少商户、金额为 0 或分类与类型不匹配的记录自动跳过，并提示跳过原因，避免「一键把不完整记录写成错账」。全部记录在同一事务内完成，不会出现部分入账的中间状态。
+- **批量改分类**：统一改为指定分类，可勾选「同时保存为商户分类规则」让以后同一商户自动归类；分类与记录类型不匹配的（例如给收入记录设「餐饮美食」）自动跳过，不改动入账状态。
+- **一键生成分类规则**：按选中记录生成「商户 → 分类」用户规则（`rules.priority=1`，优先级最高），同一商户只生成一条（忽略大小写与首尾空白），取列表中先出现的那条的分类；缺少商户的记录跳过。这是「数据 → 规则」的反向入口：先在待确认页把一批记录改对分类，再一键沉淀成规则，以后同类支付不再进待确认。
+- **批量删除**：二次确认后删除选中记录，不可恢复。
+- **版本与兼容**：versionCode 11 / versionName 1.7.0；数据库保持 v2，无表结构变化；同签名可直接覆盖安装 1.6.0 及更早版本。
+- **验证**：169 个单元测试全部通过，其中新增 `BatchPendingTest` 12 个用例（批量确认跳过非法记录、批量确认同时保存规则、非待确认记录与不存在的 id 被跳过、批量改分类按类型跳过、批量改分类覆盖已有规则、非法分类整体拒绝、生成规则同商户去重、逐条商户分类正确、批量删除只删选中、待确认页批量确认闭环、批量改分类弹窗全链路、长按进入多选只选中该行）。
+
+### 1.6.0 新增「解析自检」页（历史版本）
 
 - **新增「解析自检」页**（设置 → 后台保活与运行日志 → 解析自检，`ui/ParseCheckActivity.kt`）：把真实收到的通知文案或微信 / 支付宝页面文本粘贴进来，就地跑一遍解析规则，直接回答三个问题——会不会入账、会记成什么（金额 / 类型 / 商户 / 支付方式 / 时间 / 分类 / 已入账或待确认）、卡在哪一步。没有真机时用它验证解析规则，真机上「明明付了钱却没记账」时用它定位原因。
 - **解析过程可解释（`parse/ParseTrace.kt`）**：各解析器新增可选的 `ParseTrace` 参数，在每一步校验通过 / 放弃时记录原因（如「失败 / 取消页过滤：命中「待支付」」「金额唯一：页面没有唯一的金额」「方向唯一：支出与收入触发词同时出现」）。传 null 时行为与改造前完全一致，采集链路的既有逻辑与结果未变。
@@ -151,7 +161,7 @@ gradlew.bat testDebugUnitTest assembleRelease
 | 首页 | 月份切换；结余主卡；预算卡；每日收支趋势图；最近记录；运行状态行；权限缺失提示条（只统计已入账记录） |
 | 账单 | 按自然日分组 + 每日收支净额；关键词搜索；类型 / 分类 / 月份筛选；来源标识（微信 / 支付宝 / 银行卡）；点击记录弹出详情（改金额/商户/支付方式/分类/备注、保存为商户规则、删除、拆 AA、预算方式、退款/AA 关联） |
 | 统计 | 月度概览（收入 / 净支出 / 结余 / 结余率）；支出分类占比环形图 + 分类排行（净口径）；近 6 个月收支趋势图；月份切换；商家排行入口 |
-| 待确认 | 独立列表 + 编辑页（改金额、商户、时间、分类、支付方式、备注、保存商户规则、确认入账、删除），确认后状态改为已入账 |
+| 待确认 | 独立列表 + 编辑页（改金额、商户、时间、分类、支付方式、备注、保存商户规则、确认入账、删除），确认后状态改为已入账；长按或右上角「批量」进入多选，可批量确认入账 / 批量改分类 / 一键生成分类规则 / 批量删除 |
 | 设置 | 自动记账总开关；权限状态与一键跳转；后台保活与运行日志入口；微信/支付宝采集状态与最近采集时间；分类规则管理；关键词库管理；主题模式；CSV 导出与账单导入；本地数据管理（清空流水与商家别名）；关于/版本信息 |
 | CSV 导出 | 系统文件选择器（SAF）选择保存位置，UTF-8 带 BOM，RFC 4180 转义，Excel 可直接打开 |
 | 账单导入 | 支持微信 / 支付宝账单 CSV 与本应用备份 CSV，自动识别格式与编码；导入前预览「可新增 / 重复跳过 / 格式异常跳过」，仅写入新增记录，整批单事务，异常回滚 |
@@ -275,9 +285,9 @@ SQLite 文件 `autoledger.db`（应用私有目录），当前版本 **2**：
 
 ## 十、验证情况（如实说明）
 
-### 10.1 已完成的自动化验证（全部通过，共 157 个用例）
+### 10.1 已完成的自动化验证（全部通过，共 169 个用例）
 
-在 `C:\android-tools\projects\AutoLedger` 执行 `gradlew testDebugUnitTest`，结果 `BUILD SUCCESSFUL`（21 个测试文件、157 个用例全部通过，0 失败 / 0 错误 / 0 跳过）：
+在 `C:\android-tools\projects\AutoLedger` 执行 `gradlew testDebugUnitTest`，结果 `BUILD SUCCESSFUL`（22 个测试文件、169 个用例全部通过，0 失败 / 0 错误 / 0 跳过）：
 
 | 测试类 / 文件 | 用例数 | 覆盖内容 |
 |---|---|---|
@@ -302,8 +312,9 @@ SQLite 文件 `autoledger.db`（应用私有目录），当前版本 **2**：
 | `PageCaptureTest`（纯逻辑 + Robolectric） | 14 | 微信支付成功页解析（金额 / 商户全称 / 支付方式 / 页面时间 / `origin=PAGE`）、无商户标签回退、收款到账收入页、支付宝支付成功页解析、待支付页拒绝、聊天文本（无页面标记）拒绝、多金额歧义拒绝、标签金额优先、营销页拒绝、非支持包名拒绝、时间解析四种格式与非法日期、页面去抖（同签名 10 秒窗口 / 内容变化立即处理 / 空签名）、无障碍服务开启状态检测（读取 `enabled_accessibility_services`）、页面采集开关默认开启与持久化 |
 | `AccessibilityServiceTest`（Robolectric） | 16 | 无障碍服务连接 / 解绑 / 销毁对连接状态与运行日志的影响；空事件、非微信支付宝包名、非窗口变化类型直接忽略；页面采集关闭后忽略微信页面事件；支付宝收款到账页、收支触发词同时命中拒绝、支付宝退款页拒绝、商户标签优先级、金额标签下一行取值、单行 / 空页面拒绝、重复行不造成金额歧义、商户前缀匹配需冒号或空格、支付方式无标签时按关键词回退、时间解析更多格式与非法值（25:00、2月30日）、包名为空 / 银行包名拒绝、仅其他应用开启无障碍时判定为未开启 |
 | `ParseCheckTest`（纯逻辑 + Robolectric） | 11 | 页面通道命中后字段与解析链路全部通过、待支付页命中「失败 / 取消页过滤」、多金额歧义命中「金额唯一」、微信通知支付文案解析、营销通知被过滤、银行通知识别银行与卡尾号、自动识别跑满 5 个通道并优先取页面命中、每个未命中通道都必须给出原因、空文本提示、入库预演与 `ingest` 状态规则一致、自检页真实 inflate / 运行 / 复制 / 清空闭环、空输入不产生结果 |
+| `BatchPendingTest`（Robolectric，真实 SQLite + 真实启动待确认页） | 12 | 批量确认只确认合法记录并跳过缺商户、批量确认同时写入商户规则、非待确认与不存在的 id 被跳过、批量改分类按记录类型跳过、批量改分类覆盖已有规则、非法分类整体拒绝、生成规则时同商户去重、规则带上各商户自己的分类、批量删除只删选中、待确认页批量确认闭环（全选 → 弹窗 → 入账 → 退出多选）、批量改分类弹窗（取消全选 / 单选 / 全选 / 选分类 / 存规则）、长按进入多选只选中该行 |
 
-另已验证：Release APK 211,446 字节通过 `apksigner verify`（v2 签名，证书 `CN=AutoLedger`）；`aapt2 dump badging` 确认 versionName 1.6.0 / versionCode 10、权限列表为 `POST_NOTIFICATIONS` / `FOREGROUND_SERVICE` / `FOREGROUND_SERVICE_SPECIAL_USE` / `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`，**不含 INTERNET**；`aapt2 dump xmltree` 确认清单声明 `PayAccessibilityService`（`BIND_ACCESSIBILITY_SERVICE`、`android.accessibilityservice.AccessibilityService` intent-filter 与 `android.accessibilityservice` meta-data）与 `ParseCheckActivity`；在工作区中文路径 `E:\workbuddy项目\AutoLedger` 下用 `gradlew.bat assembleRelease` 构建成功（单元测试因路径编码限制改在英文路径 `C:\android-tools\projects\AutoLedger` 运行，157 个用例全部通过）。
+另已验证：Release APK 217,906 字节通过 `apksigner verify`（v2 签名，证书 `CN=AutoLedger`）；`aapt2 dump badging` 确认 versionName 1.7.0 / versionCode 11、权限列表为 `POST_NOTIFICATIONS` / `FOREGROUND_SERVICE` / `FOREGROUND_SERVICE_SPECIAL_USE` / `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`，**不含 INTERNET**；`aapt2 dump xmltree` 确认清单声明 `PayAccessibilityService`（`BIND_ACCESSIBILITY_SERVICE`、`android.accessibilityservice.AccessibilityService` intent-filter 与 `android.accessibilityservice` meta-data）与 `ParseCheckActivity`；在工作区中文路径 `E:\workbuddy项目\AutoLedger` 下用 `gradlew.bat assembleRelease` 构建成功（单元测试因路径编码限制改在英文路径 `C:\android-tools\projects\AutoLedger` 运行，169 个用例全部通过）。
 
 ### 10.2 尚未完成：真机实测（本环境没有 Android 手机/模拟器）
 
@@ -394,16 +405,16 @@ app/src/main/java/com/personal/autoledger/          41 个 Kotlin 文件，约 7
     ├── ParseCheckActivity.kt        解析自检（粘贴文本 → 通道结论 + 解析链路 + 分类与入账预演）
     ├── Ui.kt                  主题控制（ThemeController）、inset、分类配色映射
     ├── TxnRowBinder.kt        交易行绑定（分类图标、来源标识、金额样式）
-    ├── TransactionAdapter.kt  待确认列表适配器
+    ├── TransactionAdapter.kt  待确认列表适配器（含批量多选）
     ├── GroupedTransactionAdapter.kt  账单按日分组适配器（日期头 + 流水）
-    ├── PendingActivity.kt     待确认列表
+    ├── PendingActivity.kt     待确认列表（含批量确认 / 改分类 / 生成规则 / 删除）
     ├── PendingEditActivity.kt 待确认编辑与确认入账
     ├── RulesActivity.kt       分类规则管理
     ├── KeywordsActivity.kt    关键词库管理
-    ├── RuleDialogs.kt         规则弹窗
+    ├── RuleDialogs.kt         规则弹窗（添加规则、批量改分类）
     └── widget/Charts.kt       原生 Canvas 图表（每日趋势、月度趋势、分类环形图）
 
-app/src/test/java/com/personal/autoledger/   21 个测试文件（157 个用例）
+app/src/test/java/com/personal/autoledger/   22 个测试文件（169 个用例）
 app/src/main/res/xml/                        accessibility_service_config.xml（无障碍服务配置，限定微信 / 支付宝包名）
 app/src/main/res/layout/                     22 个 XML 布局
 app/src/main/res/drawable/                   57 个矢量图标与背景
