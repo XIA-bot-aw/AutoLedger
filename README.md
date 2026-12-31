@@ -17,7 +17,7 @@ Android 原生自动记账 App：通过「通知监听」自动采集 **微信�
 - **防卡顿与防重复**：事件 500ms 节流；节点树遍历上限 300 个节点、深度 30；同一页面内容签名 10 秒内只解析一次（`PageThrottle`，纯函数）；页面观察与通知观察走同一套 `DedupePolicy` / `MergePolicy` 合并（明确时间 15 分钟窗、推断时间 3 分钟窗），同一笔支付的「通知 + 页面」自动合并为一条并补全商户、支付方式、交易时间，不会重复记账。
 - **权限与设置页**：清单注册无障碍服务（`BIND_ACCESSIBILITY_SERVICE` + `accessibility_service_config.xml`，包名限定微信 / 支付宝）；设置页「权限与状态」新增「无障碍服务」状态行与「去开启 / 查看」跳转系统无障碍设置；「采集配置」新增「页面采集」开关（`Prefs.isPageCaptureEnabled()`，默认开启，关闭后页面结果直接丢弃，仅保留通知监听）；首页运行状态新增「页面采集」状态，采集配置弹窗补充页面采集状态与无障碍入口，保活指引补充覆盖安装后需重新开启无障碍的说明。
 - **版本与兼容**：versionCode 9 / versionName 1.5.0；数据库保持 v2，无表结构变化；同签名可直接覆盖安装 1.4.2 及更早版本。
-- **验证**：构建成功，APK 201,502 字节；`apksigner verify` 通过（v2 签名，证书 `CN=AutoLedger`）；`aapt2` 确认 versionName 1.5.0 / versionCode 9、权限不含 INTERNET、清单含 `PayAccessibilityService`（`BIND_ACCESSIBILITY_SERVICE`）；130 个单元测试全部通过（新增 `PageCaptureTest` 14 个用例）。
+- **验证**：构建成功，APK 201,502 字节；`apksigner verify` 通过（v2 签名，证书 `CN=AutoLedger`）；`aapt2` 确认 versionName 1.5.0 / versionCode 9、权限不含 INTERNET、清单含 `PayAccessibilityService`（`BIND_ACCESSIBILITY_SERVICE`）；146 个单元测试全部通过（`PageCaptureTest` 14 个 + `AccessibilityServiceTest` 16 个）。
 
 ### 1.4.2 应用图标按参考图重绘（历史版本）
 
@@ -256,9 +256,9 @@ SQLite 文件 `autoledger.db`（应用私有目录），当前版本 **2**：
 
 ## 十、验证情况（如实说明）
 
-### 10.1 已完成的自动化验证（全部通过，共 130 个用例）
+### 10.1 已完成的自动化验证（全部通过，共 146 个用例）
 
-在 `C:\android-tools\projects\AutoLedger` 执行 `gradlew testDebugUnitTest`，结果 `BUILD SUCCESSFUL`（14 个测试文件、130 个用例全部通过，0 失败 / 0 错误 / 0 跳过）：
+在 `C:\android-tools\projects\AutoLedger` 执行 `gradlew testDebugUnitTest`，结果 `BUILD SUCCESSFUL`（20 个测试文件、146 个用例全部通过，0 失败 / 0 错误 / 0 跳过）：
 
 | 测试类 / 文件 | 用例数 | 覆盖内容 |
 |---|---|---|
@@ -281,8 +281,9 @@ SQLite 文件 `autoledger.db`（应用私有目录），当前版本 **2**：
 | `V12UiTest`（Robolectric，真实启动 Activity） | 5 | 手动记一笔保存（字段落库、切收入类型与分类）、疑似重复弹窗确认后保存、非法金额拒绝、商家排行列表/排序/点击合并弹窗到别名写库、首页「＋ 记一笔」跳转、预算卡「未设置」→ 设置预算 → 今日可花刷新、交易详情按钮可见性（支出显示拆 AA / 预算方式，收入显示关联）、收入关联原消费（选原消费 → 选退款）、支出详情净支出与退款文案、预算方式改为本月均摊并落库、拆 AA 设为 4 人并展示人均与「拆 AA（4 人）」 |
 | `KeepAliveSettingsTest`（Robolectric） | 3 | 首次引导提通知使用权并说明可选无障碍服务、正向按钮跳转通知监听设置；设置页含无障碍服务状态行与「去开启」按钮、页面采集开关、保活指引弹窗标题 / 正文（含无障碍页面采集说明）/ 自启动跳转；首页运行状态含通知监听与页面采集、未加入白名单时点击电池「去设置」发出 `ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` |
 | `PageCaptureTest`（纯逻辑 + Robolectric） | 14 | 微信支付成功页解析（金额 / 商户全称 / 支付方式 / 页面时间 / `origin=PAGE`）、无商户标签回退、收款到账收入页、支付宝支付成功页解析、待支付页拒绝、聊天文本（无页面标记）拒绝、多金额歧义拒绝、标签金额优先、营销页拒绝、非支持包名拒绝、时间解析四种格式与非法日期、页面去抖（同签名 10 秒窗口 / 内容变化立即处理 / 空签名）、无障碍服务开启状态检测（读取 `enabled_accessibility_services`）、页面采集开关默认开启与持久化 |
+| `AccessibilityServiceTest`（Robolectric） | 16 | 无障碍服务连接 / 解绑 / 销毁对连接状态与运行日志的影响；空事件、非微信支付宝包名、非窗口变化类型直接忽略；页面采集关闭后忽略微信页面事件；支付宝收款到账页、收支触发词同时命中拒绝、支付宝退款页拒绝、商户标签优先级、金额标签下一行取值、单行 / 空页面拒绝、重复行不造成金额歧义、商户前缀匹配需冒号或空格、支付方式无标签时按关键词回退、时间解析更多格式与非法值（25:00、2月30日）、包名为空 / 银行包名拒绝、仅其他应用开启无障碍时判定为未开启 |
 
-另已验证：Release APK 201,502 字节通过 `apksigner verify`（v2 签名，证书 `CN=AutoLedger`）；`aapt2 dump badging` 确认 versionName 1.5.0 / versionCode 9、权限列表为 `POST_NOTIFICATIONS` / `FOREGROUND_SERVICE` / `FOREGROUND_SERVICE_SPECIAL_USE` / `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`，**不含 INTERNET**；`aapt2 dump xmltree` 确认清单声明 `PayAccessibilityService`（`BIND_ACCESSIBILITY_SERVICE`、`android.accessibilityservice.AccessibilityService` intent-filter 与 `android.accessibilityservice` meta-data）；在工作区中文路径 `E:\workbuddy项目\AutoLedger` 下用 `gradlew.bat assembleRelease` 构建成功（单元测试因路径编码限制改在英文路径 `C:\android-tools\projects\AutoLedger` 运行，130 个用例全部通过）。
+另已验证：Release APK 201,502 字节通过 `apksigner verify`（v2 签名，证书 `CN=AutoLedger`）；`aapt2 dump badging` 确认 versionName 1.5.0 / versionCode 9、权限列表为 `POST_NOTIFICATIONS` / `FOREGROUND_SERVICE` / `FOREGROUND_SERVICE_SPECIAL_USE` / `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`，**不含 INTERNET**；`aapt2 dump xmltree` 确认清单声明 `PayAccessibilityService`（`BIND_ACCESSIBILITY_SERVICE`、`android.accessibilityservice.AccessibilityService` intent-filter 与 `android.accessibilityservice` meta-data）；在工作区中文路径 `E:\workbuddy项目\AutoLedger` 下用 `gradlew.bat assembleRelease` 构建成功（单元测试因路径编码限制改在英文路径 `C:\android-tools\projects\AutoLedger` 运行，146 个用例全部通过）。
 
 ### 10.2 尚未完成：真机实测（本环境没有 Android 手机/模拟器）
 
@@ -377,7 +378,7 @@ app/src/main/java/com/personal/autoledger/          37 个 Kotlin 文件，约 6
     ├── RuleDialogs.kt         规则弹窗
     └── widget/Charts.kt       原生 Canvas 图表（每日趋势、月度趋势、分类环形图）
 
-app/src/test/java/com/personal/autoledger/   14 个测试文件（130 个用例）
+app/src/test/java/com/personal/autoledger/   20 个测试文件（146 个用例）
 app/src/main/res/xml/                        accessibility_service_config.xml（无障碍服务配置，限定微信 / 支付宝包名）
 app/src/main/res/layout/                     21 个 XML 布局
 app/src/main/res/drawable/                   57 个矢量图标与背景
