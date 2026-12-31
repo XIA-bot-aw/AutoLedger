@@ -2,7 +2,61 @@
 
 本文件记录 AutoLedger 的版本变更，最新条目在最前；v1.4.0 移除无障碍的完整说明保留在后半部分。
 
-## v1.4.2 应用图标按参考图重绘（当前版本）
+## v1.5.0 新增无障碍服务（页面采集）（当前版本）
+
+| 项目 | 内容 |
+|---|---|
+| 应用名称 | 自动记账（AutoLedger） |
+| 版本变更 | v1.4.2（versionCode 8）→ **v1.5.0（versionCode 9）** |
+| 变更类型 | 功能新增：无障碍服务（微信 / 支付宝支付页面采集） |
+| 数据库 | 保持 v2，无表结构变化 |
+| 产物 | `AutoLedger-v1.5.0.apk`（201,502 字节，v2 签名） |
+| 日期 | 2026-12-31 |
+
+### 变更背景
+
+v1.4.0 曾按交接卡移除无障碍服务与页面采集，只保留通知监听一条通道。通知本身不提供商户名，通知记录默认待确认。本版按用户要求重新加入无障碍服务：在微信 / 支付宝支付成功页与账单详情页读取页面文本，补充商户名称、支付方式与交易时间，让同一笔支付的通知记录能自动合并补全并（命中分类时）转为已入账。
+
+### 变更内容
+
+| 项目 | 说明 |
+|---|---|
+| 无障碍服务 | 新增 `service/PayAccessibilityService.kt`：`AccessibilityService`，仅响应 `TYPE_WINDOW_STATE_CHANGED` / `TYPE_WINDOW_CONTENT_CHANGED`，事件 500ms 节流，节点树 BFS 采集文本（最多 300 节点、深度 30），同一页面签名 10 秒内只解析一次 |
+| 页面解析 | 新增 `parse/PageParsers.kt`：`PageParsers` 按包名路由 `WeChatPageParser` / `AlipayPageParser`；三重校验（方向触发词唯一命中 + 页面字段标记 + 唯一金额），失败 / 待支付 / 取消 / 退款 / 营销页 / 聊天文本 / 多金额歧义一律放弃；`TimeTextParser` 解析页面时间，`PageThrottle` 纯函数去抖 |
+| 服务配置 | 新增 `res/xml/accessibility_service_config.xml`：`packageNames` 限定 `com.tencent.mm`、`com.eg.android.AlipayGphone`，`canRetrieveWindowContent=true`，`notificationTimeout=300`；`strings.xml` 新增服务名称与描述 |
+| 清单 | 注册 `PayAccessibilityService`（`BIND_ACCESSIBILITY_SERVICE`、`android.accessibilityservice.AccessibilityService`、`android.accessibilityservice` meta-data）；仍不申请 INTERNET |
+| 入库与开关 | `Prefs` 新增 `isPageCaptureEnabled()`（默认开启）与无障碍连接状态；`Ingestor` 对 `origin=PAGE` 检查页面采集开关；总开关或页面采集开关关闭时页面结果直接丢弃 |
+| 设置页 | 「权限与状态」新增「无障碍服务」状态行 + 「去开启 / 查看」按钮（跳转系统无障碍设置）；「采集配置」新增「页面采集」开关；版本文字改为 v1.5.0 |
+| 首页与文案 | 首页运行状态新增「页面采集」；采集配置弹窗补充页面采集状态与「无障碍服务」入口；首次引导、保活指引补充无障碍说明；`Origin.PAGE` 详情显示改为「页面采集」（原「页面采集（旧版）」） |
+| 保活 | `KeepAliveService` 与 `MainActivity.syncKeepAliveService`：通知监听或无障碍服务任一开启即可启动 / 维持前台保活；无障碍服务连接时尝试拉起保活 |
+| 版本信息 | `versionCode 9` / `versionName "1.5.0"`；`ActivitySmokeTest` 版本断言同步为 1.5.0 |
+
+### 文件改动清单
+
+| 类别 | 文件 | 说明 |
+|---|---|---|
+| 新增 | `app/src/main/java/com/personal/autoledger/service/PayAccessibilityService.kt` | 无障碍服务实现 |
+| 新增 | `app/src/main/java/com/personal/autoledger/parse/PageParsers.kt` | 页面解析、时间解析与去抖纯函数 |
+| 新增 | `app/src/main/res/xml/accessibility_service_config.xml` | 无障碍服务配置（包名限定微信 / 支付宝） |
+| 新增 | `app/src/test/java/com/personal/autoledger/PageCaptureTest.kt` | 14 个用例覆盖解析、去抖、权限检测与开关 |
+| 修改 | `AndroidManifest.xml`、`res/values/strings.xml` | 注册无障碍服务与文案 |
+| 修改 | `App.kt`（Prefs）、`core/Ingestor.kt`、`core/PermissionHelper.kt` | 页面采集开关、无障碍连接状态、无障碍开启检测与跳转 |
+| 修改 | `service/KeepAliveService.kt`、`ui/MainActivity.kt`、`ui/PendingEditActivity.kt`、`model/Models.kt` | 保活条件、设置页 / 首页状态与文案、采集方式显示 |
+| 修改 | `res/layout/page_settings.xml` | 无障碍服务行、页面采集开关行、版本文字 v1.5.0 |
+| 修改 | `app/build.gradle.kts`、测试 `ActivitySmokeTest.kt`、`KeepAliveSettingsTest.kt` | 版本 1.5.0 / versionCode 9；补齐确认入库后等待页面关闭的时序断言；按无障碍恢复更新设置页与引导断言 |
+| 新增 | `AutoLedger-v1.5.0.apk` | 新 Release 包；`AutoLedger-v1.4.2.apk` 保留为旧版备份 |
+| 更新 | `README.md`、`CHANGELOG.md` | 版本、功能、页面采集规则、测试统计与真机核对项 |
+
+### 兼容性与验证
+
+- 构建：`gradlew.bat assembleRelease` 成功，产物 `AutoLedger-v1.5.0.apk` 201,502 字节；数据库保持 v2，可覆盖安装同签名旧版本。
+- APK 校验：`apksigner verify` 通过（v2 签名，证书 `CN=AutoLedger`）；`aapt2 dump badging` 确认 `versionName 1.5.0 / versionCode 9`，权限仍为 `POST_NOTIFICATIONS`、`FOREGROUND_SERVICE`、`FOREGROUND_SERVICE_SPECIAL_USE`、`REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`（不含 INTERNET）；`aapt2 dump xmltree` 确认清单含 `PayAccessibilityService`（`BIND_ACCESSIBILITY_SERVICE` 与 intent-filter / meta-data）。
+- 单元测试：14 个测试文件、130 个用例全部通过（0 失败 / 0 错误 / 0 跳过）。
+- 真机环节：无障碍服务需在系统「设置 → 无障碍」手动开启；微信 / 支付宝真实页面的节点文本结构、支付成功页 / 账单详情页字段顺序需按 README 第 10.2 节真机清单核对。
+
+---
+
+## v1.4.2 应用图标按参考图重绘（历史版本）
 
 | 项目 | 内容 |
 |---|---|

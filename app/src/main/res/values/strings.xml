@@ -2,4 +2,6 @@
 <resources>
     <string name="app_name">自动记账</string>
     <string name="notification_listener_label">自动记账 · 支付通知采集</string>
+    <string name="accessibility_service_label">自动记账 · 支付页面采集</string>
+    <string name="accessibility_service_description">读取微信支付与支付宝的支付成功页、账单详情页文本，补充商户名称、支付方式与交易时间，仅在本机解析并保存，不联网、不上传。</string>
 </resources>

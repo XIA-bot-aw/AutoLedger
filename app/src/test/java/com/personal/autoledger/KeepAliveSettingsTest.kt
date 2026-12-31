@@ -29,10 +29,10 @@ import org.robolectric.shadows.ShadowAlertDialog
 import org.robolectric.shadows.ShadowDialog
 
 /**
- * 移除无障碍功能后的设置页与保活指引测试：
- * - 首次引导只提通知使用权，不再出现无障碍；
- * - 设置页只有通知监听状态，后台保活指引与电池优化直请求仍可用；
- * - 首页运行状态只含通知监听、微信、支付宝。
+ * 设置页与保活指引测试：
+ * - 首次引导同时说明通知使用权与可选的无障碍服务；
+ * - 设置页包含通知监听与无障碍服务状态行，后台保活指引与电池优化直请求仍可用；
+ * - 首页运行状态包含通知监听、微信、支付宝与页面采集。
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
@@ -80,7 +80,7 @@ class KeepAliveSettingsTest {
     }
 
     @Test
-    fun onboarding_mentionsOnlyNotificationPermission() {
+    fun onboarding_mentionsNotificationAndOptionalAccessibility() {
         val controller = Robolectric.buildActivity(MainActivity::class.java).setup()
         val a = controller.get()
         val dialog = ShadowAlertDialog.getLatestAlertDialog()
@@ -88,7 +88,7 @@ class KeepAliveSettingsTest {
         val decor = dialog!!.window?.decorView
         assertTrue(viewContainsText(decor, "欢迎使用自动记账"))
         assertTrue(viewContainsText(decor, "通知使用权"))
-        assertFalse("引导不应再出现无障碍", viewContainsText(decor, "无障碍"))
+        assertTrue("引导应说明可选的无障碍服务", viewContainsText(decor, "无障碍服务"))
 
         // 正向按钮跳转通知使用权设置
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
@@ -99,18 +99,17 @@ class KeepAliveSettingsTest {
     }
 
     @Test
-    fun settings_hasNoAccessibilityEntry_andKeepAliveGuideWorks() {
+    fun settings_hasAccessibilityEntry_andKeepAliveGuideWorks() {
         val controller = Robolectric.buildActivity(MainActivity::class.java).setup()
         val a = controller.get()
         ShadowDialog.getLatestDialog()?.dismiss()
         a.findViewById<View>(R.id.tab_settings).performClick()
         idleUntil { a.findViewById<TextView>(R.id.set_nls_status).text.toString() != "状态检测中" }
 
-        // 无障碍入口与诊断文本已从布局移除
-        val pkg = a.packageName
-        assertEquals(0, a.resources.getIdentifier("btn_acc", "id", pkg))
-        assertEquals(0, a.resources.getIdentifier("set_acc_status", "id", pkg))
-        assertEquals(0, a.resources.getIdentifier("set_diag_summary", "id", pkg))
+        // 无障碍服务状态行与「去开启」按钮已就位，页面采集开关存在
+        assertTrue(a.findViewById<TextView>(R.id.set_a11y_status).text.toString().contains("未开启"))
+        assertEquals("去开启", a.findViewById<TextView>(R.id.btn_a11y).text.toString())
+        assertTrue(a.findViewById<View>(R.id.set_page_switch) != null)
         assertTrue(a.findViewById<TextView>(R.id.set_nls_status).text.toString().contains("未开启"))
         assertTrue(a.findViewById<View>(R.id.set_logs) != null)
 
@@ -124,7 +123,7 @@ class KeepAliveSettingsTest {
         assertTrue(viewContainsText(decor, "通知监听"))
         assertTrue(viewContainsText(decor, "覆盖安装"))
         assertTrue(viewContainsText(decor, "强行停止"))
-        assertFalse("保活指引不应再出现无障碍", viewContainsText(decor, "无障碍"))
+        assertTrue(viewContainsText(decor, "无障碍页面采集"))
 
         // 弹窗正向按钮 → 尝试打开自启动 / 后台管理页面（找不到时退回应用详情）
         shadowOf(app.packageManager).addActivityIfNotPresent(
@@ -138,18 +137,18 @@ class KeepAliveSettingsTest {
     }
 
     @Test
-    fun batteryRequest_andHomeStatus_doNotReferenceAccessibility() {
+    fun batteryRequest_andHomeStatus_includePageCapture() {
         addBatteryRequestResolve()
         val controller = Robolectric.buildActivity(MainActivity::class.java).setup()
         val a = controller.get()
         ShadowDialog.getLatestDialog()?.dismiss()
 
-        // 首页运行状态只含通知监听与两个平台
+        // 首页运行状态含通知监听与页面采集
         a.findViewById<View>(R.id.tab_home).performClick()
         idleUntil { a.findViewById<TextView>(R.id.home_status_summary).text.contains("通知监听") }
         val status = a.findViewById<TextView>(R.id.home_status_summary).text.toString()
         assertTrue("首页状态应含通知监听：$status", status.contains("通知监听"))
-        assertFalse("首页状态不应含无障碍：$status", status.contains("无障碍"))
+        assertTrue("首页状态应含页面采集：$status", status.contains("页面采集"))
 
         // 设置页：未加入电池优化白名单时点击「去设置」直接请求忽略电池优化
         a.findViewById<View>(R.id.tab_settings).performClick()

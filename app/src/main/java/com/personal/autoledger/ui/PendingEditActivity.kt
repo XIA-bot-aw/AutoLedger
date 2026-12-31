@@ -91,7 +91,7 @@ class PendingEditActivity : Activity() {
         selectedTime = t.txnTime
         val originLabel = when (t.origin) {
             Origin.NOTIFY -> "通知采集"
-            Origin.PAGE -> "页面采集（旧版）"
+            Origin.PAGE -> "页面采集"
             Origin.SYNC -> "账单导入"
             Origin.MANUAL -> "手工录入"
         }

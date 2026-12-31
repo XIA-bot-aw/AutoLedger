@@ -31,7 +31,7 @@ enum class TxStatus(val code: String, val label: String) {
     }
 }
 
-/** 采集来源：通知监听 / 账单导入 / 人工补录；PAGE 仅用于兼容旧版页面采集留下的历史记录 */
+/** 采集来源：通知监听 / 无障碍页面采集 / 账单导入 / 人工补录 */
 enum class Origin(val code: String) {
     NOTIFY("NOTIFY"),
     PAGE("PAGE"),

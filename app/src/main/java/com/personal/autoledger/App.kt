@@ -70,6 +70,8 @@ object Prefs {
     private const val KEY_LAST_ALIPAY = "last_capture_alipay"
     private const val KEY_FIRST_LAUNCH = "first_launch_done"
     private const val KEY_CAPTURE_ENABLED = "capture_enabled"
+    private const val KEY_PAGE_CAPTURE_ENABLED = "page_capture_enabled"
+    private const val KEY_ACCESSIBILITY_CONNECTED = "accessibility_connected"
     private const val KEY_BUDGET_CENTS = "monthly_budget_cents"
 
     private fun sp(): SharedPreferences = App.instance.getSharedPreferences(NAME, android.content.Context.MODE_PRIVATE)
@@ -100,6 +102,20 @@ object Prefs {
 
     fun setCaptureEnabled(enabled: Boolean) {
         sp().edit().putBoolean(KEY_CAPTURE_ENABLED, enabled).apply()
+    }
+
+    /** 页面采集开关：无障碍服务读取微信 / 支付宝页面文本补充商户信息；默认开启，关闭后只保留通知监听 */
+    fun isPageCaptureEnabled(): Boolean = sp().getBoolean(KEY_PAGE_CAPTURE_ENABLED, true)
+
+    fun setPageCaptureEnabled(enabled: Boolean) {
+        sp().edit().putBoolean(KEY_PAGE_CAPTURE_ENABLED, enabled).apply()
+    }
+
+    /** 无障碍服务当前是否已连接（由服务生命周期回调维护） */
+    fun isAccessibilityConnected(): Boolean = sp().getBoolean(KEY_ACCESSIBILITY_CONNECTED, false)
+
+    fun setAccessibilityConnected(connected: Boolean) {
+        sp().edit().putBoolean(KEY_ACCESSIBILITY_CONNECTED, connected).apply()
     }
 
     /** 月度预算（分）；0 表示未设置 */

@@ -87,6 +87,7 @@ class MainActivity : Activity() {
     private var pendingCsv: String? = null
     private var pendingCsvCount = 0
     private var captureSwitchGuard = false
+    private var pageSwitchGuard = false
 
     override fun attachBaseContext(newBase: Context) {
         super.attachBaseContext(ThemeController.wrap(newBase))
@@ -252,6 +253,9 @@ class MainActivity : Activity() {
         appendStatus(sb, "通知监听", nlsOn && connected, "已连接", if (nlsOn) "连接中" else "未开启")
         appendStatus(sb, "微信", ready, "已就绪", "未就绪")
         appendStatus(sb, "支付宝", ready, "已就绪", "未就绪")
+        val pageOn = Prefs.isPageCaptureEnabled()
+        val a11yOn = PermissionHelper.isAccessibilityServiceEnabled(this)
+        appendStatus(sb, "页面采集", pageOn && a11yOn, "已开启", if (pageOn) "未开启" else "已关闭")
         findViewById<TextView>(R.id.home_status_summary).text = sb
     }
 
@@ -662,6 +666,17 @@ class MainActivity : Activity() {
         }
 
         findViewById<View>(R.id.btn_nls).setOnClickListener { PermissionHelper.openNotificationListenerSettings(this) }
+        findViewById<View>(R.id.btn_a11y).setOnClickListener { PermissionHelper.openAccessibilitySettings(this) }
+        val pageSwitch = findViewById<Switch>(R.id.set_page_switch)
+        pageSwitchGuard = true
+        pageSwitch.isChecked = Prefs.isPageCaptureEnabled()
+        pageSwitchGuard = false
+        pageSwitch.setOnCheckedChangeListener { _, checked ->
+            if (pageSwitchGuard) return@setOnCheckedChangeListener
+            Prefs.setPageCaptureEnabled(checked)
+            refreshSettingsStatus()
+            toast(if (checked) "已开启页面采集" else "已关闭页面采集，仅保留通知监听")
+        }
         findViewById<View>(R.id.btn_batt).setOnClickListener {
             if (PermissionHelper.isIgnoringBatteryOptimizations(this)) {
                 PermissionHelper.openBatteryOptimizationSettings(this)
@@ -721,14 +736,31 @@ class MainActivity : Activity() {
             if (enabled) "已开启 · 新交易会自动记录" else "已暂停 · 不再记录新交易"
 
         val nlsOn = PermissionHelper.isNotificationListenerEnabled(this)
+        val a11yOn = PermissionHelper.isAccessibilityServiceEnabled(this)
         val battOn = PermissionHelper.isIgnoringBatteryOptimizations(this)
         val postOn = PermissionHelper.hasNotificationPermission(this)
         val listenerConnected = Prefs.isListenerConnected()
 
         setStatusText(R.id.set_nls_status, nlsOn, "已开启", "未开启：无法监听到支付通知")
+        setStatusText(
+            R.id.set_a11y_status, a11yOn,
+            "已开启：可读取支付页面补充商户信息",
+            "未开启：无法读取支付页面补充商户信息"
+        )
         setStatusText(R.id.set_batt_status, battOn, "已加入白名单", "未加入：系统可能在后台清理进程（可选）")
         findViewById<TextView>(R.id.btn_nls).text = if (nlsOn) "查看" else "去开启"
+        findViewById<TextView>(R.id.btn_a11y).text = if (a11yOn) "查看" else "去开启"
         findViewById<TextView>(R.id.btn_batt).text = if (battOn) "查看" else "去设置"
+
+        val pageOn = Prefs.isPageCaptureEnabled()
+        val pageSwitch = findViewById<Switch>(R.id.set_page_switch)
+        if (pageSwitch.isChecked != pageOn) {
+            pageSwitchGuard = true
+            pageSwitch.isChecked = pageOn
+            pageSwitchGuard = false
+        }
+        findViewById<TextView>(R.id.set_page_desc).text =
+            if (pageOn) "已开启 · 读取微信 / 支付宝支付页面补充商户信息" else "已关闭 · 仅保留通知监听采集"
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             setStatusText(R.id.set_post_status, postOn, "已允许", "未允许：记账提醒通知无法显示")
@@ -739,7 +771,7 @@ class MainActivity : Activity() {
             findViewById<View>(R.id.divider_post).visibility = View.GONE
         }
 
-        val summary = sourceShortStatus(nlsOn, listenerConnected)
+        val summary = sourceShortStatus(nlsOn, listenerConnected, a11yOn && pageOn, pageOn)
         val sourceColor = getColor(if (nlsOn && listenerConnected) R.color.income else R.color.warning)
         val wx = findViewById<TextView>(R.id.set_wx_status)
         val zfb = findViewById<TextView>(R.id.set_zfb_status)
@@ -764,7 +796,8 @@ class MainActivity : Activity() {
                     "1. 覆盖安装或重新安装本应用：升级后请回到设置页确认「通知使用权」仍为已开启；\n" +
                     "2. 「强行停止」本应用或在最近任务里清理本应用：系统会同时停止通知监听，重新打开应用即可恢复；\n" +
                     "3. 小米 / 华为 / 荣耀 / OPPO / vivo 等系统的省电策略：请把本应用设为允许自启动、电池无限制，并在最近任务界面锁定本应用；\n" +
-                    "4. 电池优化白名单：在设置页把「电池优化白名单」设为已加入，可降低后台被清理的概率。"
+                    "4. 电池优化白名单：在设置页把「电池优化白名单」设为已加入，可降低后台被清理的概率；\n" +
+                    "5. 无障碍页面采集：覆盖安装或强行停止后系统也会关闭无障碍服务，需到 设置 → 无障碍 重新开启「自动记账 · 支付页面采集」。"
             )
             .setPositiveButton("自启动 / 后台管理") { _, _ -> PermissionHelper.openAutoStartSettings(this) }
             .setNeutralButton("应用详情") { _, _ -> PermissionHelper.openAppDetailsSettings(this) }
@@ -772,13 +805,18 @@ class MainActivity : Activity() {
             .show()
     }
 
-    private fun sourceShortStatus(nlsOn: Boolean, connected: Boolean): String {
+    private fun sourceShortStatus(nlsOn: Boolean, connected: Boolean, pageReady: Boolean, pageOn: Boolean): String {
         val notify = when {
             !nlsOn -> "通知监听未开启"
             connected -> "通知监听已连接"
             else -> "通知监听等待连接"
         }
-        return "仅通知监听采集 · $notify"
+        val page = when {
+            !pageOn -> "页面采集已关闭"
+            pageReady -> "页面采集已开启"
+            else -> "页面采集未开启"
+        }
+        return "$notify · $page"
     }
 
     private fun setStatusText(id: Int, ok: Boolean, okText: String, badText: String) {
@@ -798,12 +836,21 @@ class MainActivity : Activity() {
         val last = Prefs.lastCapture(source.code)
         val lastText = if (last > 0) DateUtils.formatDateTime(last) else "暂无"
         val name = if (source == TxSource.WECHAT) "微信支付" else "支付宝"
-        val message = "通知监听：$nlsState\n最近采集：$lastText\n\n" +
-            "$name 的支付通知会被本地解析。解析失败或字段不完整时不会生成错误账目，信息不完整的记录会进入「待确认」。"
+        val a11yOn = PermissionHelper.isAccessibilityServiceEnabled(this)
+        val pageOn = Prefs.isPageCaptureEnabled()
+        val pageState = when {
+            !pageOn -> "已关闭（设置页可重新开启）"
+            a11yOn -> "已开启"
+            else -> "未开启（无障碍服务未开启）"
+        }
+        val message = "通知监听：$nlsState\n页面采集：$pageState\n最近采集：$lastText\n\n" +
+            "$name 的支付通知与支付页面会在本机解析：页面采集可补充商户名称、支付方式与交易时间。" +
+            "解析失败或字段不完整时不会生成错误账目，信息不完整的记录会进入「待确认」。"
         AlertDialog.Builder(this)
             .setTitle("$name 采集配置")
             .setMessage(message)
             .setPositiveButton("通知使用权") { _, _ -> PermissionHelper.openNotificationListenerSettings(this) }
+            .setNeutralButton("无障碍服务") { _, _ -> PermissionHelper.openAccessibilitySettings(this) }
             .setNegativeButton("关闭", null)
             .show()
     }
@@ -888,7 +935,7 @@ class MainActivity : Activity() {
 
         val originLabel = when (txn.origin) {
             Origin.NOTIFY -> "通知采集"
-            Origin.PAGE -> "页面采集（旧版）"
+            Origin.PAGE -> "页面采集"
             Origin.SYNC -> "账单导入"
             Origin.MANUAL -> "手工录入"
         }
@@ -1319,7 +1366,8 @@ class MainActivity : Activity() {
     // ------------------------------------------------------------------ 前台保活与首次引导
 
     private fun syncKeepAliveService() {
-        val needed = Prefs.isCaptureEnabled() && PermissionHelper.isNotificationListenerEnabled(this)
+        val needed = Prefs.isCaptureEnabled() &&
+            (PermissionHelper.isNotificationListenerEnabled(this) || PermissionHelper.isAccessibilityServiceEnabled(this))
         try {
             if (needed) {
                 startForegroundService(Intent(this, KeepAliveService::class.java))
@@ -1338,7 +1386,8 @@ class MainActivity : Activity() {
                 "本应用完全离线运行：不联网、不上传、不调用任何云端或 AI 服务。\n\n" +
                     "自动记账需要开启两项权限：\n" +
                     "1. 通知使用权：监听微信支付、支付宝的支付通知；\n" +
-                    "2. 电池优化白名单（可选）：降低后台被系统清理的概率。\n\n" +
+                    "2. 无障碍服务（可选）：读取微信 / 支付宝的支付页面，补充商户名称、支付方式与交易时间；\n" +
+                    "3. 电池优化白名单（可选）：降低后台被系统清理的概率。\n\n" +
                     "开启后，用微信或支付宝完成一笔支付，回到首页即可看到记录；也可以手动记一笔或导入账单 CSV；信息不完整或未匹配分类的记录会进入「待确认」。"
             )
             .setPositiveButton("去开启通知使用权") { _, _ -> PermissionHelper.openNotificationListenerSettings(this) }

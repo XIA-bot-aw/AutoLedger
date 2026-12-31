@@ -23,7 +23,8 @@ class KeepAliveService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        val listener = PermissionHelper.isNotificationListenerEnabled(this)
+        val listener = PermissionHelper.isNotificationListenerEnabled(this) ||
+            PermissionHelper.isAccessibilityServiceEnabled(this)
         if (!listener) {
             stopSelf()
             return START_NOT_STICKY
@@ -59,7 +60,9 @@ class KeepAliveService : Service() {
          */
         fun tryStart(context: Context) {
             if (!Prefs.isCaptureEnabled()) return
-            if (!PermissionHelper.isNotificationListenerEnabled(context)) return
+            if (!PermissionHelper.isNotificationListenerEnabled(context) &&
+                !PermissionHelper.isAccessibilityServiceEnabled(context)
+            ) return
             try {
                 context.startForegroundService(Intent(context, KeepAliveService::class.java))
             } catch (t: Throwable) {

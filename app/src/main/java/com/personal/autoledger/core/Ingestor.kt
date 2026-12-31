@@ -5,6 +5,7 @@ import com.personal.autoledger.App
 import com.personal.autoledger.Prefs
 import com.personal.autoledger.model.IngestResult
 import com.personal.autoledger.model.Observation
+import com.personal.autoledger.model.Origin
 import com.personal.autoledger.model.TxStatus
 
 /**
@@ -18,6 +19,11 @@ object Ingestor {
         // 用户在设置页暂停自动记账后，采集结果直接丢弃，不入库也不提示
         if (!Prefs.isCaptureEnabled()) {
             RunLog.info("入库", "自动记账已暂停，忽略 ${obs.source.label} 的采集结果")
+            return
+        }
+        // 页面采集通道单独开关：关闭后无障碍页面结果直接丢弃
+        if (obs.origin == Origin.PAGE && !Prefs.isPageCaptureEnabled()) {
+            RunLog.info("入库", "页面采集已关闭，忽略 ${obs.source.label} 的页面采集结果")
             return
         }
         val app = App.instance

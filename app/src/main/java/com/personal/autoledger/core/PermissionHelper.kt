@@ -10,6 +10,7 @@ import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
 import android.util.Log
+import com.personal.autoledger.service.PayAccessibilityService
 import com.personal.autoledger.service.PayNotificationListener
 
 /** 权限与系统设置状态检查、跳转 */
@@ -21,6 +22,18 @@ object PermissionHelper {
         val expected = ComponentName(context, PayNotificationListener::class.java)
         val enabled = Settings.Secure.getString(
             context.contentResolver, "enabled_notification_listeners"
+        ) ?: return false
+        return enabled.split(':').any {
+            val cn = ComponentName.unflattenFromString(it.trim()) ?: return@any false
+            cn == expected
+        }
+    }
+
+    /** 无障碍服务是否已开启 */
+    fun isAccessibilityServiceEnabled(context: Context): Boolean {
+        val expected = ComponentName(context, PayAccessibilityService::class.java)
+        val enabled = Settings.Secure.getString(
+            context.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
         ) ?: return false
         return enabled.split(':').any {
             val cn = ComponentName.unflattenFromString(it.trim()) ?: return@any false
@@ -42,6 +55,10 @@ object PermissionHelper {
 
     fun openNotificationListenerSettings(context: Context) {
         startSafely(context, Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS"), "通知使用权设置")
+    }
+
+    fun openAccessibilitySettings(context: Context) {
+        startSafely(context, Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS), "无障碍设置")
     }
 
     fun openBatteryOptimizationSettings(context: Context) {

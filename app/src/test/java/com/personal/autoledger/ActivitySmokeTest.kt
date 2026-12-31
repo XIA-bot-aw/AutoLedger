@@ -131,7 +131,7 @@ class ActivitySmokeTest {
         // 切到设置页
         activity.findViewById<android.view.View>(R.id.tab_settings).performClick()
         idleUntil { activity.findViewById<TextView>(R.id.set_nls_status).text.toString() != "状态检测中" }
-        assertTrue(activity.findViewById<TextView>(R.id.set_version).text.toString().contains("1.4.2"))
+        assertTrue(activity.findViewById<TextView>(R.id.set_version).text.toString().contains("1.5.0"))
 
         controller.pause().stop().destroy()
     }
@@ -167,6 +167,8 @@ class ActivitySmokeTest {
         editActivity.findViewById<android.view.View>(R.id.btn_confirm).performClick()
 
         idleUntil { dao.getById(pendingId)?.status == TxStatus.CONFIRMED }
+        // 确认入库后页面关闭回调通过主线程 Handler 派发，等待其执行完再断言
+        idleUntil { editActivity.isFinishing }
         val txn = dao.getById(pendingId)!!
         assertEquals(TxStatus.CONFIRMED, txn.status)
         assertEquals(1950L, txn.amountCents)
