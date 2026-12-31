@@ -196,14 +196,23 @@ class MainActivity : Activity() {
         next.alpha = if (homeOffset < 0) 1f else 0.3f
         next.isEnabled = homeOffset < 0
 
-        // 权限被关闭时在首页顶部及时提示
+        // 权限被关闭时在首页顶部及时提示；无障碍被系统自动关闭时也在这里提醒（否则只有打开设置页才发现）
         val banner = findViewById<TextView>(R.id.home_perm_banner)
         val nlsOn = PermissionHelper.isNotificationListenerEnabled(this)
-        if (!nlsOn) {
-            banner.visibility = View.VISIBLE
-            banner.text = "通知使用权未开启，无法监听支付通知。点击前往设置开启 →"
-        } else {
-            banner.visibility = View.GONE
+        val pageOn = Prefs.isPageCaptureEnabled()
+        val a11yOn = PermissionHelper.isAccessibilityServiceEnabled(this)
+        when {
+            !nlsOn -> {
+                banner.visibility = View.VISIBLE
+                banner.text = "通知使用权未开启，无法监听支付通知。点击前往设置开启 →"
+                banner.setOnClickListener { showTab(TAB_SETTINGS) }
+            }
+            pageOn && !a11yOn -> {
+                banner.visibility = View.VISIBLE
+                banner.text = "无障碍服务已被系统关闭：商户名与支付方式会缺失。点击重新开启 →"
+                banner.setOnClickListener { PermissionHelper.openAccessibilitySettings(this) }
+            }
+            else -> banner.visibility = View.GONE
         }
 
         refreshHomeStatus()
@@ -667,6 +676,8 @@ class MainActivity : Activity() {
 
         findViewById<View>(R.id.btn_nls).setOnClickListener { PermissionHelper.openNotificationListenerSettings(this) }
         findViewById<View>(R.id.btn_a11y).setOnClickListener { PermissionHelper.openAccessibilitySettings(this) }
+        // 点击状态文字查看「为什么总被系统关闭」与对策
+        findViewById<View>(R.id.set_a11y_status).setOnClickListener { showAccessibilityLostHelp() }
         val pageSwitch = findViewById<Switch>(R.id.set_page_switch)
         pageSwitchGuard = true
         pageSwitch.isChecked = Prefs.isPageCaptureEnabled()
@@ -730,6 +741,36 @@ class MainActivity : Activity() {
         }
     }
 
+    /**
+     * 说明无障碍为什么会「自己关闭」：系统不允许第三方应用自行开启无障碍，
+     * 能做的只有降低被回收概率 + 断开后立刻知道并一键恢复。
+     */
+    private fun showAccessibilityLostHelp() {
+        val lostAt = Prefs.getAccessibilityLostAt()
+        val whenText = if (lostAt > 0) {
+            "最近一次被系统关闭：${DateUtils.formatShortDateTime(lostAt)}\n\n"
+        } else ""
+        AlertDialog.Builder(this)
+            .setTitle("无障碍为什么总被系统关闭")
+            .setMessage(
+                whenText +
+                    "系统不允许任何应用自己开启无障碍服务，以下情况系统会自动把它关掉：\n" +
+                    "1. 省电 / 后台清理策略回收了进程（小米、华为、荣耀、OPPO、vivo 最常见）；\n" +
+                    "2. 应用被「强行停止」，或长时间没有打开过；\n" +
+                    "3. 应用更新后，部分系统会重置无障碍授权；\n" +
+                    "4. 系统的「权限回收 / 受限设置」限制侧载应用。\n\n" +
+                    "降低被关闭概率的做法：\n" +
+                    "· 电池优化设为「不限制 / 允许后台活动」；\n" +
+                    "· 允许自启动，并在最近任务里把本应用锁定；\n" +
+                    "· 每次更新 App 后回来检查一次无障碍是否仍开启。\n\n" +
+                    "即使无障碍被关闭，通知监听仍然能记账，只是商户名、支付方式与精确时间会缺失（记录会进入待确认，可批量补全）。"
+            )
+            .setPositiveButton("去开启") { _, _ -> PermissionHelper.openAccessibilitySettings(this) }
+            .setNeutralButton("电池优化") { _, _ -> PermissionHelper.requestIgnoreBatteryOptimization(this) }
+            .setNegativeButton("关闭", null)
+            .show()
+    }
+
     private fun refreshSettingsStatus() {
         val enabled = Prefs.isCaptureEnabled()
         val captureSwitch = findViewById<Switch>(R.id.set_capture_switch)
@@ -748,10 +789,16 @@ class MainActivity : Activity() {
         val listenerConnected = Prefs.isListenerConnected()
 
         setStatusText(R.id.set_nls_status, nlsOn, "已开启", "未开启：无法监听到支付通知")
+        val lostAt = Prefs.getAccessibilityLostAt()
+        val a11yBadText = if (!a11yOn && lostAt > 0) {
+            "被系统关闭（${DateUtils.formatShortDateTime(lostAt)}）· 点击查看原因与对策"
+        } else {
+            "未开启：无法读取支付页面补充商户信息"
+        }
         setStatusText(
             R.id.set_a11y_status, a11yOn,
             "已开启：可读取支付页面补充商户信息",
-            "未开启：无法读取支付页面补充商户信息"
+            a11yBadText
         )
         setStatusText(R.id.set_batt_status, battOn, "已加入白名单", "未加入：系统可能在后台清理进程（可选）")
         findViewById<TextView>(R.id.btn_nls).text = if (nlsOn) "查看" else "去开启"

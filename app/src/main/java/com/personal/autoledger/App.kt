@@ -72,6 +72,7 @@ object Prefs {
     private const val KEY_CAPTURE_ENABLED = "capture_enabled"
     private const val KEY_PAGE_CAPTURE_ENABLED = "page_capture_enabled"
     private const val KEY_ACCESSIBILITY_CONNECTED = "accessibility_connected"
+    private const val KEY_ACCESSIBILITY_LOST_AT = "accessibility_lost_at"
     private const val KEY_BUDGET_CENTS = "monthly_budget_cents"
 
     private fun sp(): SharedPreferences = App.instance.getSharedPreferences(NAME, android.content.Context.MODE_PRIVATE)
@@ -116,6 +117,13 @@ object Prefs {
 
     fun setAccessibilityConnected(connected: Boolean) {
         sp().edit().putBoolean(KEY_ACCESSIBILITY_CONNECTED, connected).apply()
+    }
+
+    /** 上次无障碍服务被系统解绑的时间（毫秒）；0 表示从未被解绑过 */
+    fun getAccessibilityLostAt(): Long = sp().getLong(KEY_ACCESSIBILITY_LOST_AT, 0L)
+
+    fun setAccessibilityLostAt(at: Long) {
+        sp().edit().putLong(KEY_ACCESSIBILITY_LOST_AT, at).apply()
     }
 
     /** 月度预算（分）；0 表示未设置 */

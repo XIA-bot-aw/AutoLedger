@@ -3,14 +3,26 @@
 Android 原生自动记账 App：通过「通知监听」自动采集 **微信支付**、**支付宝** 与 **银行动账通知** 的消费、收入记录，并可用「无障碍页面采集」读取微信 / 支付宝支付页面补充商户名称、支付方式与交易时间；支持手动记一笔与账单 CSV 导入，纯本地离线运行。
 
 - 包名：`com.personal.autoledger`
-- 版本：1.8.1（versionCode 13）
+- 版本：1.9.0（versionCode 14）
 - 最低系统：Android 8.0（API 26），目标 API 35
 - 技术栈：Kotlin + 传统 Android XML 布局 + 系统 SQLite（`SQLiteOpenHelper`）
 - 运行时依赖：仅 Android SDK 与 Kotlin 标准库（无 AndroidX、无第三方库、无 Compose、无 Room）
 - 权限：`POST_NOTIFICATIONS`、`FOREGROUND_SERVICE`、`FOREGROUND_SERVICE_SPECIAL_USE`、`REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`（**未申请 INTERNET**）；无障碍服务由系统 `BIND_ACCESSIBILITY_SERVICE` 绑定，需用户在系统设置手动开启
-- Release 包：已开启 R8 代码压缩 + 资源裁剪；APK 233,966 字节（约 228 KB）
+- Release 包：已开启 R8 代码压缩 + 资源裁剪；APK 235,082 字节（约 230 KB）
 
-### 1.8.1 复盘口径修正（当前版本）
+### 1.9.0 无障碍被系统关闭的发现与恢复（当前版本）
+
+**问题**：国产 ROM（小米 / 华为 / 荣耀 / OPPO / vivo 等）会在省电清理、应用被强行停止、应用更新后自动关闭无障碍服务。系统不允许任何第三方应用自行开启无障碍，所以「自动重新打开」在技术上做不到；能做好的是**尽快发现 + 一键恢复 + 降低被关闭概率**。
+
+- **解绑即记录并提醒**：`AccessibilityGuard` 统一处理解绑——写入断开时间（`Prefs.getAccessibilityLostAt()`）、记运行日志、推一条通知「页面采集已断开」（点击直达系统无障碍设置）；`onUnbind` 返回 `true`，向系统表明「若稍后要重新绑定请优先用本服务」，并新增 `onRebind` 记录恢复。
+- **首页及时提示**：无障碍被关闭且页面采集仍开启时，首页顶部 banner 显示「无障碍服务已被系统关闭：商户名与支付方式会缺失。点击重新开启 →」，点击直达无障碍设置（此前只在通知使用权未开时提示，无障碍失效要等用户进设置页才发现）。
+- **设置页显示断开时间并可查看原因**：无障碍状态行显示「被系统关闭（MM-dd HH:mm）· 点击查看原因与对策」，点击弹出说明：为什么系统会关它（省电回收 / 强行停止 / 更新重置 / 受限设置）、怎么降低概率（电池优化设为不限制、允许自启动、锁定最近任务、每次更新后回来检查），并提供「去开启」「电池优化」两个直达按钮。
+- **常驻通知如实反映状态**：无障碍断开时，前台服务通知正文变为「页面采集已断开（无障碍被系统关闭），点此重新开启」，不再笼统显示「运行中」。
+- **不可用时仍有兜底**：无障碍关闭后通知监听照常记账，只是商户名 / 支付方式 / 精确时间缺失，记录进入待确认，可用 1.7.0 的批量补全与 1.8.x 的「未命中商户补规则」消化。
+- **版本与兼容**：versionCode 14 / versionName 1.9.0；数据库保持 v2；同签名可直接覆盖安装。
+- **验证**：186 个单元测试全部通过，其中新增 `AccessibilityGuardTest` 3 个用例（解绑记录时间并返回 true、首页 banner 与设置页状态提示 + 关闭页面采集后不再提示 + 点击弹出原因、常驻通知文案随状态切换）。
+
+### 1.8.1 复盘口径修正（历史版本）
 
 - **命中率只统计已入账支出**：收入分类只有「工资收入 / 其他收入」两类，与商户关键词规则关系不大；把退款、工资算进命中率会让「星巴克」的退款被算成「星巴克未命中」，反而误导补规则。现在命中率、未命中商户、需复核规则都只针对支出记录。
 - **环比百分比不再截断到 100%**：原先复用了占比用的 `percent()`（上限 100%），导致「结余从 −¥3,045 转正」这种变化显示成 ↑100%。新增 `changePercent()` 按真实比例计算（实测 ↑492%）。
@@ -303,9 +315,9 @@ SQLite 文件 `autoledger.db`（应用私有目录），当前版本 **2**：
 
 ## 十、验证情况（如实说明）
 
-### 10.1 已完成的自动化验证（全部通过，共 183 个用例）
+### 10.1 已完成的自动化验证（全部通过，共 186 个用例）
 
-在 `C:\android-tools\projects\AutoLedger` 执行 `gradlew testDebugUnitTest`，结果 `BUILD SUCCESSFUL`（23 个测试文件、183 个用例全部通过，0 失败 / 0 错误 / 0 跳过）：
+在 `C:\android-tools\projects\AutoLedger` 执行 `gradlew testDebugUnitTest`，结果 `BUILD SUCCESSFUL`（24 个测试文件、186 个用例全部通过，0 失败 / 0 错误 / 0 跳过）：
 
 | 测试类 / 文件 | 用例数 | 覆盖内容 |
 |---|---|---|
@@ -331,9 +343,10 @@ SQLite 文件 `autoledger.db`（应用私有目录），当前版本 **2**：
 | `AccessibilityServiceTest`（Robolectric） | 16 | 无障碍服务连接 / 解绑 / 销毁对连接状态与运行日志的影响；空事件、非微信支付宝包名、非窗口变化类型直接忽略；页面采集关闭后忽略微信页面事件；支付宝收款到账页、收支触发词同时命中拒绝、支付宝退款页拒绝、商户标签优先级、金额标签下一行取值、单行 / 空页面拒绝、重复行不造成金额歧义、商户前缀匹配需冒号或空格、支付方式无标签时按关键词回退、时间解析更多格式与非法值（25:00、2月30日）、包名为空 / 银行包名拒绝、仅其他应用开启无障碍时判定为未开启 |
 | `ParseCheckTest`（纯逻辑 + Robolectric） | 11 | 页面通道命中后字段与解析链路全部通过、待支付页命中「失败 / 取消页过滤」、多金额歧义命中「金额唯一」、微信通知支付文案解析、营销通知被过滤、银行通知识别银行与卡尾号、自动识别跑满 5 个通道并优先取页面命中、每个未命中通道都必须给出原因、空文本提示、入库预演与 `ingest` 状态规则一致、自检页真实 inflate / 运行 / 复制 / 清空闭环、空输入不产生结果 |
 | `BatchPendingTest`（Robolectric，真实 SQLite + 真实启动待确认页） | 12 | 批量确认只确认合法记录并跳过缺商户、批量确认同时写入商户规则、非待确认与不存在的 id 被跳过、批量改分类按记录类型跳过、批量改分类覆盖已有规则、非法分类整体拒绝、生成规则时同商户去重、规则带上各商户自己的分类、批量删除只删选中、待确认页批量确认闭环（全选 → 弹窗 → 入账 → 退出多选）、批量改分类弹窗（取消全选 / 单选 / 全选 / 选分类 / 存规则）、长按进入多选只选中该行 |
+| `AccessibilityGuardTest`（Robolectric） | 3 | 解绑时记录断开时间并返回 true（争取系统重新绑定）、首页 banner 提示「无障碍服务已被系统关闭」并在关闭页面采集后不再提示、设置页显示断开时间且点击弹出原因与对策、常驻通知文案随状态切换 |
 | `ReviewReportTest`（纯逻辑 + Robolectric） | 14 | 用户规则与内置关键词分别计数、未命中商户按笔数与金额排序、规则分类与人工分类不一致的识别、待确认与 0 金额记录不计入命中率、收入记录（工资 / 退款）不计入命中率、环比百分比不截断到 100%、命中率四舍五入、净支出扣除退款且退款不计收入、有记账天数、环比与「持平」文案、跨月分类变化（含本月归零的分类）、商户 Top 与客单价、待确认积压与可直接确认笔数、复盘文本分区内容、复盘页渲染命中率与月份前后切换、未命中行点击后弹窗预填商户并加规则、命中率刷新为 100% |
 
-另已验证：Release APK 233,966 字节通过 `apksigner verify`（v2 签名，证书 `CN=AutoLedger`）；`aapt2 dump badging` 确认 versionName 1.8.1 / versionCode 13、权限列表为 `POST_NOTIFICATIONS` / `FOREGROUND_SERVICE` / `FOREGROUND_SERVICE_SPECIAL_USE` / `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`，**不含 INTERNET**；`aapt2 dump xmltree` 确认清单声明 `PayAccessibilityService`、`ParseCheckActivity` 与 `ReviewActivity`；在工作区中文路径 `E:\workbuddy项目\AutoLedger` 下用 `gradlew.bat assembleRelease` 构建成功（单元测试因路径编码限制改在英文路径 `C:\android-tools\projects\AutoLedger` 运行，183 个用例全部通过）。
+另已验证：Release APK 235,082 字节通过 `apksigner verify`（v2 签名，证书 `CN=AutoLedger`）；`aapt2 dump badging` 确认 versionName 1.9.0 / versionCode 14、权限列表为 `POST_NOTIFICATIONS` / `FOREGROUND_SERVICE` / `FOREGROUND_SERVICE_SPECIAL_USE` / `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`，**不含 INTERNET**；`aapt2 dump xmltree` 确认清单声明 `PayAccessibilityService`、`ParseCheckActivity` 与 `ReviewActivity`；在工作区中文路径 `E:\workbuddy项目\AutoLedger` 下用 `gradlew.bat assembleRelease` 构建成功（单元测试因路径编码限制改在英文路径 `C:\android-tools\projects\AutoLedger` 运行，186 个用例全部通过）。
 
 ### 10.2 尚未完成：真机实测（本环境没有 Android 手机/模拟器）
 
@@ -399,6 +412,7 @@ app/src/main/java/com/personal/autoledger/          41 个 Kotlin 文件，约 7
 │   ├── CategoryEngine.kt      分类规则引擎 + 164 条内置关键词库（explain 返回命中关键词与来源）
 │   ├── RuleCoverage.kt        规则命中率统计（用户规则 / 内置关键词 / 未命中 / 需复核）
 │   ├── ReviewReport.kt        月度复盘计算与可复制文本
+│   ├── AccessibilityGuard.kt  无障碍被系统解绑的记录、提醒与恢复提示
 │   ├── DedupePolicy.kt        去重窗口策略 + 合并策略（纯函数）
 │   ├── BudgetCalculator.kt    月度预算占用与今日可花（纯函数）
 │   ├── Ingestor.kt            采集入库统一入口
@@ -436,7 +450,7 @@ app/src/main/java/com/personal/autoledger/          41 个 Kotlin 文件，约 7
     ├── RuleDialogs.kt         规则弹窗（添加规则、批量改分类）
     └── widget/Charts.kt       原生 Canvas 图表（每日趋势、月度趋势、分类环形图）
 
-app/src/test/java/com/personal/autoledger/   23 个测试文件（183 个用例）
+app/src/test/java/com/personal/autoledger/   24 个测试文件（186 个用例）
 app/src/main/res/xml/                        accessibility_service_config.xml（无障碍服务配置，限定微信 / 支付宝包名）
 app/src/main/res/layout/                     22 个 XML 布局
 app/src/main/res/drawable/                   57 个矢量图标与背景

@@ -5,6 +5,7 @@ import android.util.Log
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import com.personal.autoledger.Prefs
+import com.personal.autoledger.core.AccessibilityGuard
 import com.personal.autoledger.core.Ingestor
 import com.personal.autoledger.core.RunLog
 import com.personal.autoledger.parse.PageParsers
@@ -38,10 +39,17 @@ class PayAccessibilityService : AccessibilityService() {
         RunLog.warn("无障碍", "无障碍服务被系统中断")
     }
 
-    override fun onUnbind(intent: android.content.Intent?): Boolean {
-        Prefs.setAccessibilityConnected(false)
-        RunLog.warn("无障碍", "无障碍服务被系统解绑")
-        return super.onUnbind(intent)
+    /**
+     * 系统解绑（国产 ROM 省电回收、应用更新、权限被收回时都会发生）。
+     * 统一交给 [AccessibilityGuard] 处理：记录断开时间、写日志、推一条可点击的提醒，
+     * 并返回 true 让系统在可能时优先重新绑定本服务。
+     */
+    override fun onUnbind(intent: android.content.Intent?): Boolean = AccessibilityGuard.onUnbound(this)
+
+    /** onUnbind 返回 true 后，系统重新绑定时会走这里（此时不保证已重新连接，仍以 onServiceConnected 为准） */
+    override fun onRebind(intent: android.content.Intent?) {
+        super.onRebind(intent)
+        RunLog.info("无障碍", "系统重新绑定了无障碍服务")
     }
 
     override fun onDestroy() {
