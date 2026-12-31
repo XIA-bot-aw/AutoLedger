@@ -700,6 +700,9 @@ class MainActivity : Activity() {
         findViewById<View>(R.id.set_keywords).setOnClickListener {
             startActivity(Intent(this, KeywordsActivity::class.java))
         }
+        findViewById<View>(R.id.set_review).setOnClickListener {
+            startActivity(Intent(this, ReviewActivity::class.java))
+        }
         findViewById<View>(R.id.set_export).setOnClickListener { startCsvExport() }
         findViewById<View>(R.id.set_import).setOnClickListener { startCsvImport() }
         findViewById<View>(R.id.set_logs).setOnClickListener {

@@ -83,13 +83,26 @@ object CategoryEngine {
         type: TxType,
         userRules: List<CategoryRule>,
         builtinRules: List<CategoryRule>
-    ): String? {
+    ): String? = explain(merchant, type, userRules, builtinRules)?.category
+
+    /**
+     * 与 [classify] 完全同源的匹配过程，额外返回命中的关键词与规则来源，
+     * 用于「分类规则命中率」复盘：同一条商户只会得到与自动记账一致的结论。
+     */
+    fun explain(
+        merchant: String,
+        type: TxType,
+        userRules: List<CategoryRule>,
+        builtinRules: List<CategoryRule>
+    ): CategoryMatch? {
         val name = FieldCleaner.normalizeKeyword(merchant)
         if (name.isEmpty()) return null
-        return match(name, type, userRules) ?: match(name, type, builtinRules)
+        match(name, type, userRules)?.let { return CategoryMatch(it.keyword, it.category, MatchSource.USER) }
+        match(name, type, builtinRules)?.let { return CategoryMatch(it.keyword, it.category, MatchSource.BUILTIN) }
+        return null
     }
 
-    private fun match(name: String, type: TxType, rules: List<CategoryRule>): String? {
+    private fun match(name: String, type: TxType, rules: List<CategoryRule>): CategoryRule? {
         val allowed = Categories.forType(type).toSet()
         return rules.asSequence()
             .filter { it.category in allowed }
@@ -98,7 +111,13 @@ object CategoryEngine {
                 if (kw.isEmpty() || !name.contains(kw)) null else Triple(rule, kw.length, rule.id)
             }
             .sortedWith(compareByDescending<Triple<CategoryRule, Int, Long>> { it.second }.thenBy { it.third })
-            .map { it.first.category }
+            .map { it.first }
             .firstOrNull()
     }
 }
+
+/** 规则来源：用户自定义规则（priority=1）/ 内置关键词库（priority=2） */
+enum class MatchSource { USER, BUILTIN }
+
+/** 一次规则匹配的结果：命中的关键词、给出的分类与规则来源 */
+data class CategoryMatch(val keyword: String, val category: String, val source: MatchSource)

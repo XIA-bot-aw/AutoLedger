@@ -15,9 +15,16 @@ object RuleDialogs {
 
     /**
      * @param fixedCategory 非空时分类固定为该值（在关键词库某分类下添加）
+     * @param initialKeyword 预填关键词（从复盘页的未命中商户直接加规则时使用）
      * @param onSave 校验通过后的回调（关键词, 分类）
      */
-    fun showAddRule(activity: Activity, title: String, fixedCategory: String?, onSave: (String, String) -> Unit) {
+    fun showAddRule(
+        activity: Activity,
+        title: String,
+        fixedCategory: String?,
+        initialKeyword: String = "",
+        onSave: (String, String) -> Unit
+    ) {
         val view = activity.layoutInflater.inflate(R.layout.dialog_rule_edit, null)
         val keywordInput = view.findViewById<EditText>(R.id.dlg_rule_keyword)
         val categorySpinner = view.findViewById<Spinner>(R.id.dlg_rule_category)
@@ -26,6 +33,10 @@ object RuleDialogs {
             activity, android.R.layout.simple_spinner_item, categories
         ).apply { setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item) }
         if (fixedCategory != null) categorySpinner.isEnabled = false
+        if (initialKeyword.isNotEmpty()) {
+            keywordInput.setText(initialKeyword)
+            keywordInput.setSelection(keywordInput.text.length)
+        }
 
         val dialog = AlertDialog.Builder(activity)
             .setTitle(title)

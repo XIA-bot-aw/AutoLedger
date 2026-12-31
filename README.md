@@ -3,14 +3,26 @@
 Android 原生自动记账 App：通过「通知监听」自动采集 **微信支付**、**支付宝** 与 **银行动账通知** 的消费、收入记录，并可用「无障碍页面采集」读取微信 / 支付宝支付页面补充商户名称、支付方式与交易时间；支持手动记一笔与账单 CSV 导入，纯本地离线运行。
 
 - 包名：`com.personal.autoledger`
-- 版本：1.7.0（versionCode 11）
+- 版本：1.8.0（versionCode 12）
 - 最低系统：Android 8.0（API 26），目标 API 35
 - 技术栈：Kotlin + 传统 Android XML 布局 + 系统 SQLite（`SQLiteOpenHelper`）
 - 运行时依赖：仅 Android SDK 与 Kotlin 标准库（无 AndroidX、无第三方库、无 Compose、无 Room）
 - 权限：`POST_NOTIFICATIONS`、`FOREGROUND_SERVICE`、`FOREGROUND_SERVICE_SPECIAL_USE`、`REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`（**未申请 INTERNET**）；无障碍服务由系统 `BIND_ACCESSIBILITY_SERVICE` 绑定，需用户在系统设置手动开启
-- Release 包：已开启 R8 代码压缩 + 资源裁剪；APK 217,906 字节（约 213 KB）
+- Release 包：已开启 R8 代码压缩 + 资源裁剪；APK 233,858 字节（约 228 KB）
 
-### 1.7.0 待确认批量处理与一键生成规则（当前版本）
+### 1.8.0 分类规则命中率与月度复盘（当前版本）
+
+- **规则命中率**（设置 → 记账管理 → 分类效果与复盘，`ui/ReviewActivity.kt`）：用与自动记账**完全同源**的匹配过程（`CategoryEngine.explain`）重跑所选月份每一条已入账记录，给出「命中率 = 命中规则的笔数 ÷ 已入账笔数」，并拆分用户规则命中 / 内置关键词命中 / 未命中；口径只算已入账记录（待确认还没人工定分类，不计入）。
+- **未命中商户可直接补规则**：按笔数倒序列出未命中商户，点击即弹出规则弹窗并预填商户名，保存后命中率立即刷新——这是「命中率低 → 补规则 → 命中率上升」的闭环。
+- **需要复核的规则**：当规则给出的分类与记录实际分类不一致时（说明规则该改，或分类该统一），单独列出「商户 · 命中关键词 · 规则分类 · 实际分类 · 笔数」，点击跳转分类规则管理。
+- **月度复盘**（`core/ReviewReport.kt`）：本月支出 / 收入 / 结余与上月环比（金额差 + 百分比）、笔数、有记账天数、日均支出；支出结构按净额列出并标注环比涨跌（含本月归零的分类，便于看出结构变化）；支出商户 Top3（净支出与客单价）。
+- **待确认积压**：积压总数、本月新增笔数、其中可直接批量确认的笔数（金额 > 0 且商户非空）、积压集中商户 Top5，一键跳转到待确认页批量处理（对接 1.7.0 的批量能力）。
+- **复盘文本可复制**：整个复盘可一键复制为纯文本（分区：收支 / 自动分类效果 / 支出结构 / 支出商户 / 待确认），方便粘到笔记或发给自己。
+- **口径一致**：支出为扣除关联退款 / AA 回款后的净额，退款与 AA 回款不计收入，与统计页、商家排行完全一致。
+- **版本与兼容**：versionCode 12 / versionName 1.8.0；数据库保持 v2，无表结构变化；同签名可直接覆盖安装 1.7.0 及更早版本。
+- **验证**：181 个单元测试全部通过，其中新增 `ReviewReportTest` 12 个用例（用户规则与内置关键词分别计数、未命中商户按笔数金额排序、规则分类与人工分类不一致的识别、待确认与 0 金额记录不计入、命中率四舍五入、净支出与收入口径、环比持平、跨月分类变化、商户与积压统计、复盘文本分区、复盘页渲染与月份切换、未命中行点击加规则后命中率刷新）。
+
+### 1.7.0 待确认批量处理与一键生成规则（历史版本）
 
 - **待确认多选模式**：待确认页右上角「批量」或长按任意条目进入多选，进入时默认全选（积压时最常见的是「全部确认 / 全部改分类」）；行尾出现勾选框，点击行即切换选中，「全选 / 全不选」一键切换，操作完成后自动退出多选模式。
 - **批量确认入账**：按记录现有内容直接转为已入账，不修改金额、商户、时间与分类；缺少商户、金额为 0 或分类与类型不匹配的记录自动跳过，并提示跳过原因，避免「一键把不完整记录写成错账」。全部记录在同一事务内完成，不会出现部分入账的中间状态。
@@ -162,7 +174,7 @@ gradlew.bat testDebugUnitTest assembleRelease
 | 账单 | 按自然日分组 + 每日收支净额；关键词搜索；类型 / 分类 / 月份筛选；来源标识（微信 / 支付宝 / 银行卡）；点击记录弹出详情（改金额/商户/支付方式/分类/备注、保存为商户规则、删除、拆 AA、预算方式、退款/AA 关联） |
 | 统计 | 月度概览（收入 / 净支出 / 结余 / 结余率）；支出分类占比环形图 + 分类排行（净口径）；近 6 个月收支趋势图；月份切换；商家排行入口 |
 | 待确认 | 独立列表 + 编辑页（改金额、商户、时间、分类、支付方式、备注、保存商户规则、确认入账、删除），确认后状态改为已入账；长按或右上角「批量」进入多选，可批量确认入账 / 批量改分类 / 一键生成分类规则 / 批量删除 |
-| 设置 | 自动记账总开关；权限状态与一键跳转；后台保活与运行日志入口；微信/支付宝采集状态与最近采集时间；分类规则管理；关键词库管理；主题模式；CSV 导出与账单导入；本地数据管理（清空流水与商家别名）；关于/版本信息 |
+| 设置 | 自动记账总开关；权限状态与一键跳转；后台保活与运行日志入口；微信/支付宝采集状态与最近采集时间；分类规则管理；关键词库管理；分类效果与复盘（规则命中率 / 未命中商户补规则 / 月度收支对比 / 待确认积压）；主题模式；CSV 导出与账单导入；本地数据管理（清空流水与商家别名）；关于/版本信息 |
 | CSV 导出 | 系统文件选择器（SAF）选择保存位置，UTF-8 带 BOM，RFC 4180 转义，Excel 可直接打开 |
 | 账单导入 | 支持微信 / 支付宝账单 CSV 与本应用备份 CSV，自动识别格式与编码；导入前预览「可新增 / 重复跳过 / 格式异常跳过」，仅写入新增记录，整批单事务，异常回滚 |
 | 主题与深色模式 | 跟随系统 / 手动浅色 / 手动深色，资源层双套配色，Activity 创建时按偏好覆盖 `uiMode`；系统栏图标随明暗自动切换 |
@@ -285,9 +297,9 @@ SQLite 文件 `autoledger.db`（应用私有目录），当前版本 **2**：
 
 ## 十、验证情况（如实说明）
 
-### 10.1 已完成的自动化验证（全部通过，共 169 个用例）
+### 10.1 已完成的自动化验证（全部通过，共 181 个用例）
 
-在 `C:\android-tools\projects\AutoLedger` 执行 `gradlew testDebugUnitTest`，结果 `BUILD SUCCESSFUL`（22 个测试文件、169 个用例全部通过，0 失败 / 0 错误 / 0 跳过）：
+在 `C:\android-tools\projects\AutoLedger` 执行 `gradlew testDebugUnitTest`，结果 `BUILD SUCCESSFUL`（23 个测试文件、181 个用例全部通过，0 失败 / 0 错误 / 0 跳过）：
 
 | 测试类 / 文件 | 用例数 | 覆盖内容 |
 |---|---|---|
@@ -313,8 +325,9 @@ SQLite 文件 `autoledger.db`（应用私有目录），当前版本 **2**：
 | `AccessibilityServiceTest`（Robolectric） | 16 | 无障碍服务连接 / 解绑 / 销毁对连接状态与运行日志的影响；空事件、非微信支付宝包名、非窗口变化类型直接忽略；页面采集关闭后忽略微信页面事件；支付宝收款到账页、收支触发词同时命中拒绝、支付宝退款页拒绝、商户标签优先级、金额标签下一行取值、单行 / 空页面拒绝、重复行不造成金额歧义、商户前缀匹配需冒号或空格、支付方式无标签时按关键词回退、时间解析更多格式与非法值（25:00、2月30日）、包名为空 / 银行包名拒绝、仅其他应用开启无障碍时判定为未开启 |
 | `ParseCheckTest`（纯逻辑 + Robolectric） | 11 | 页面通道命中后字段与解析链路全部通过、待支付页命中「失败 / 取消页过滤」、多金额歧义命中「金额唯一」、微信通知支付文案解析、营销通知被过滤、银行通知识别银行与卡尾号、自动识别跑满 5 个通道并优先取页面命中、每个未命中通道都必须给出原因、空文本提示、入库预演与 `ingest` 状态规则一致、自检页真实 inflate / 运行 / 复制 / 清空闭环、空输入不产生结果 |
 | `BatchPendingTest`（Robolectric，真实 SQLite + 真实启动待确认页） | 12 | 批量确认只确认合法记录并跳过缺商户、批量确认同时写入商户规则、非待确认与不存在的 id 被跳过、批量改分类按记录类型跳过、批量改分类覆盖已有规则、非法分类整体拒绝、生成规则时同商户去重、规则带上各商户自己的分类、批量删除只删选中、待确认页批量确认闭环（全选 → 弹窗 → 入账 → 退出多选）、批量改分类弹窗（取消全选 / 单选 / 全选 / 选分类 / 存规则）、长按进入多选只选中该行 |
+| `ReviewReportTest`（纯逻辑 + Robolectric） | 12 | 用户规则与内置关键词分别计数、未命中商户按笔数与金额排序、规则分类与人工分类不一致的识别、待确认与 0 金额记录不计入命中率、命中率四舍五入、净支出扣除退款且退款不计收入、有记账天数、环比与「持平」文案、跨月分类变化（含本月归零的分类）、商户 Top 与客单价、待确认积压与可直接确认笔数、复盘文本分区内容、复盘页渲染命中率与月份前后切换、未命中行点击后弹窗预填商户并加规则、命中率刷新为 100% |
 
-另已验证：Release APK 217,906 字节通过 `apksigner verify`（v2 签名，证书 `CN=AutoLedger`）；`aapt2 dump badging` 确认 versionName 1.7.0 / versionCode 11、权限列表为 `POST_NOTIFICATIONS` / `FOREGROUND_SERVICE` / `FOREGROUND_SERVICE_SPECIAL_USE` / `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`，**不含 INTERNET**；`aapt2 dump xmltree` 确认清单声明 `PayAccessibilityService`（`BIND_ACCESSIBILITY_SERVICE`、`android.accessibilityservice.AccessibilityService` intent-filter 与 `android.accessibilityservice` meta-data）与 `ParseCheckActivity`；在工作区中文路径 `E:\workbuddy项目\AutoLedger` 下用 `gradlew.bat assembleRelease` 构建成功（单元测试因路径编码限制改在英文路径 `C:\android-tools\projects\AutoLedger` 运行，169 个用例全部通过）。
+另已验证：Release APK 233,858 字节通过 `apksigner verify`（v2 签名，证书 `CN=AutoLedger`）；`aapt2 dump badging` 确认 versionName 1.8.0 / versionCode 12、权限列表为 `POST_NOTIFICATIONS` / `FOREGROUND_SERVICE` / `FOREGROUND_SERVICE_SPECIAL_USE` / `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`，**不含 INTERNET**；`aapt2 dump xmltree` 确认清单声明 `PayAccessibilityService`（`BIND_ACCESSIBILITY_SERVICE`、`android.accessibilityservice.AccessibilityService` intent-filter 与 `android.accessibilityservice` meta-data）、`ParseCheckActivity` 与 `ReviewActivity`；在工作区中文路径 `E:\workbuddy项目\AutoLedger` 下用 `gradlew.bat assembleRelease` 构建成功（单元测试因路径编码限制改在英文路径 `C:\android-tools\projects\AutoLedger` 运行，181 个用例全部通过）。
 
 ### 10.2 尚未完成：真机实测（本环境没有 Android 手机/模拟器）
 
@@ -377,7 +390,9 @@ app/src/main/java/com/personal/autoledger/          41 个 Kotlin 文件，约 7
 │   ├── ParseTrace.kt          解析过程追踪（逐步记录通过 / 放弃原因，可选参数，默认不影响采集）
 │   ├── ParseCheck.kt          解析自检：按通道跑真实解析器并汇总结论（纯函数，只读）
 ├── core/
-│   ├── CategoryEngine.kt      分类规则引擎 + 164 条内置关键词库
+│   ├── CategoryEngine.kt      分类规则引擎 + 164 条内置关键词库（explain 返回命中关键词与来源）
+│   ├── RuleCoverage.kt        规则命中率统计（用户规则 / 内置关键词 / 未命中 / 需复核）
+│   ├── ReviewReport.kt        月度复盘计算与可复制文本
 │   ├── DedupePolicy.kt        去重窗口策略 + 合并策略（纯函数）
 │   ├── BudgetCalculator.kt    月度预算占用与今日可花（纯函数）
 │   ├── Ingestor.kt            采集入库统一入口
@@ -403,6 +418,7 @@ app/src/main/java/com/personal/autoledger/          41 个 Kotlin 文件，约 7
     ├── MerchantsActivity.kt         商家排行与店名合并
     ├── LogsActivity.kt              运行日志查看 / 复制 / 导出 / 清空
     ├── ParseCheckActivity.kt        解析自检（粘贴文本 → 通道结论 + 解析链路 + 分类与入账预演）
+    ├── ReviewActivity.kt            分类效果与复盘（规则命中率、未命中补规则、月度对比、待确认积压）
     ├── Ui.kt                  主题控制（ThemeController）、inset、分类配色映射
     ├── TxnRowBinder.kt        交易行绑定（分类图标、来源标识、金额样式）
     ├── TransactionAdapter.kt  待确认列表适配器（含批量多选）
@@ -414,7 +430,7 @@ app/src/main/java/com/personal/autoledger/          41 个 Kotlin 文件，约 7
     ├── RuleDialogs.kt         规则弹窗（添加规则、批量改分类）
     └── widget/Charts.kt       原生 Canvas 图表（每日趋势、月度趋势、分类环形图）
 
-app/src/test/java/com/personal/autoledger/   22 个测试文件（169 个用例）
+app/src/test/java/com/personal/autoledger/   23 个测试文件（181 个用例）
 app/src/main/res/xml/                        accessibility_service_config.xml（无障碍服务配置，限定微信 / 支付宝包名）
 app/src/main/res/layout/                     22 个 XML 布局
 app/src/main/res/drawable/                   57 个矢量图标与背景

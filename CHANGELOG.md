@@ -2,7 +2,61 @@
 
 本文件记录 AutoLedger 的版本变更，最新条目在最前；v1.4.0 移除无障碍的完整说明保留在后半部分。
 
-## v1.7.0 待确认批量处理 + 一键生成规则（当前版本）
+## v1.8.0 分类规则命中率与月度复盘（当前版本）
+
+| 项目 | 内容 |
+|---|---|
+| 应用名称 | 自动记账（AutoLedger） |
+| 版本变更 | v1.7.0（versionCode 11）→ **v1.8.0（versionCode 12）** |
+| 变更类型 | 功能新增：规则命中率复盘 + 月度复盘报表 |
+| 数据库 | 保持 v2，无表结构变化 |
+| 产物 | `AutoLedger-v1.8.0.apk`（233,858 字节，v2 签名） |
+| 日期 | 2026-12-31 |
+| 测试补充 | 新增 `ReviewReportTest`（12 个用例），全量 23 个测试文件 181 个用例全部通过 |
+
+### 变更背景
+
+分类规则是自动记账的核心，但此前只有「规则列表」和「关键词列表」，用户看不到规则到底起作用了没有：命中率多少、哪些商户老是漏、哪条规则和人工分类打架。本版把规则效果变成可量化、可自助修的东西，并把「这个月过得怎么样」的复盘一起做出来。
+
+### 变更内容
+
+| 项目 | 说明 |
+|---|---|
+| 命中率引擎 | `core/RuleCoverage.kt`：对所选月份每条已入账记录用 `CategoryEngine.explain` 重跑一遍，统计用户规则命中 / 内置关键词命中 / 未命中 / 规则分类与记录分类不一致，并给出命中率（四舍五入百分比）、关键词命中次数 Top8、未命中商户 Top8、需复核规则 Top8 |
+| 匹配同源 | `CategoryEngine` 新增 `explain()` 返回「命中关键词 + 分类 + 来源」，`classify()` 改为 `explain()?.category`，匹配排序与过滤逻辑完全复用，保证复盘结论与真实自动记账一致；`MatchSource`（USER / BUILTIN）同时对外暴露 |
+| 月度复盘 | `core/ReviewReport.kt`：本月支出 / 收入 / 结余与上月环比、笔数、有记账天数、日均支出；支出结构按净额（扣除关联退款 / AA 回款）并标注环比涨跌（含本月归零的分类）；支出商户 Top3（净支出 / 客单价）；待确认积压总数、本月新增、可直接批量确认笔数、集中商户 Top5；`toText()` 生成纯文本复盘 |
+| 复盘页面 | 新增 `ui/ReviewActivity.kt` + `res/layout/activity_review.xml` + `res/layout/item_review_row.xml`：月份前后切换（只回看历史）、命中率大字卡片、未命中商户（点击预填商户名直接加规则，保存后命中率立即刷新）、需复核规则（点击跳转分类规则管理）、月度收支与结构与商户 Top、待确认积压卡（一键跳待确认批量处理）、复制复盘文本 |
+| 规则弹窗 | `RuleDialogs.showAddRule` 增加 `initialKeyword` 参数（默认空，原调用不受影响），支持从复盘页预填商户名 |
+| 设置页 | 「记账管理」新增「分类效果与复盘」行（`set_review`），版本文字改为 v1.8.0 |
+| 清单 | 注册 `ReviewActivity`（`exported=false`）；仍不申请 INTERNET |
+| 版本信息 | `versionCode 12` / `versionName "1.8.0"`；`ActivitySmokeTest` 版本断言同步为 1.8.0 并断言 `set_review` 入口存在 |
+
+### 文件改动清单
+
+| 类别 | 文件 | 说明 |
+|---|---|---|
+| 新增 | `app/src/main/java/com/personal/autoledger/core/RuleCoverage.kt` | 规则命中率统计 |
+| 新增 | `app/src/main/java/com/personal/autoledger/core/ReviewReport.kt` | 月度复盘计算与文本 |
+| 新增 | `app/src/main/java/com/personal/autoledger/ui/ReviewActivity.kt` | 复盘页面 |
+| 新增 | `app/src/main/res/layout/activity_review.xml`、`res/layout/item_review_row.xml` | 复盘页与行布局 |
+| 新增 | `app/src/test/java/com/personal/autoledger/ReviewReportTest.kt` | 12 个用例覆盖命中率、复盘与页面闭环 |
+| 修改 | `core/CategoryEngine.kt` | 新增 `explain` / `MatchSource` / `CategoryMatch`，`classify` 行为不变 |
+| 修改 | `ui/RuleDialogs.kt` | 规则弹窗支持预填关键词 |
+| 修改 | `ui/MainActivity.kt`、`res/layout/page_settings.xml`、`AndroidManifest.xml` | 设置页入口、版本文字 v1.8.0、注册 Activity |
+| 修改 | `app/build.gradle.kts`、测试 `ActivitySmokeTest.kt` | 版本 1.8.0 / versionCode 12 与版本断言 |
+| 新增 | `AutoLedger-v1.8.0.apk` | 新 Release 包；`AutoLedger-v1.7.0.apk` 保留为旧版备份 |
+| 更新 | `README.md`、`CHANGELOG.md` | 版本、功能清单、复盘说明与测试统计 |
+
+### 兼容性与验证
+
+- 构建：`gradlew.bat assembleRelease` 成功，产物 `AutoLedger-v1.8.0.apk` 233,858 字节；数据库保持 v2，可覆盖安装同签名旧版本。
+- APK 校验：`apksigner verify` 通过（v2 签名，证书 `CN=AutoLedger`）；`aapt2 dump badging` 确认 `versionName 1.8.0 / versionCode 12`，权限列表不变（不含 INTERNET）。
+- 单元测试：23 个测试文件、181 个用例全部通过（0 失败 / 0 错误 / 0 跳过），原 169 个用例全绿即为「CategoryEngine 重构未改变分类结果」的回归证据。
+- 只读性：复盘页只读数据库（规则、交易、别名），不写任何数据；唯一的写操作是用户在「未命中商户」上主动加规则。
+
+---
+
+## v1.7.0 待确认批量处理 + 一键生成规则（历史版本）
 
 | 项目 | 内容 |
 |---|---|
